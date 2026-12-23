@@ -1,0 +1,10 @@
+target/
+*.so
+packs/
+*.log
+*.ini
+*.sav
+*.zip
+*.tar.gz
+__pycache__/
+*.pyc

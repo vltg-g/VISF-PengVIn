@@ -1,0 +1,16 @@
+[package]
+name = "visf-pengvin"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "visf_pengvin"
+crate-type = ["cdylib"]
+
+[dependencies]
+bbc-mods = { path = "../VISF-linux" }
+intimacy = { path = "../VISF-linux/mods/intimacy" }
+pengvin-mod = { path = "vendor/pengvin-mod" }
+tracing = "0.1"

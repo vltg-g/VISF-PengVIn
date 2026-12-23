@@ -1,0 +1,15 @@
+# Vendored copy of the `pengvin-mod` crate from PengVIn 0.3.1
+# (upstream commit 2aba0df3, https://radicle.network/nodes/oak.radicle.garden/rad%3Az2K8fticzSEZb5PF9YDFk2GHY3V3b).
+# Flattened for standalone use: workspace-inherited fields are spelled out and
+# the workspace [lints] table is removed. Licensed under GPL-3.0-or-later,
+# same as PengVIn.
+
+[package]
+name = "pengvin-mod"
+description = "Native mod ABI for PengVIn"
+version = "0.3.1"
+edition = "2024"
+# Mods outside this workspace build this crate with their own, older toolchains.
+rust-version = "1.98"
+license = "GPL-3.0-or-later"
+publish = false
