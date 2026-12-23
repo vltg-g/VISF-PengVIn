@@ -140,7 +140,6 @@ On Linux, the upstream Windows `.exe` patchers (`Pester-UI-Patcher.exe` and `Man
 
 ## Installation
 
-### Option 1: Pre-built Release (Recommended)
 1. Download `visf-pengvin.zip` or `visf-pengvin.tar.gz` from the **Releases** tab (all 15 animation `packs/` are included inside the release archives, not in the git repo).
 2. Extract the archive into your PengVIn mods directory:
    ```text
@@ -149,11 +148,6 @@ On Linux, the upstream Windows `.exe` patchers (`Pester-UI-Patcher.exe` and `Man
    *(or your custom `title.mods` directory)*
 3. Verify the layout contains `libvisf_pengvin.so`, `mod.toml`, and `packs/` (15 folders).
 4. Open **PengVIn Launcher → Mods** and enable **VISF**.
-
-### Option 2: Via PengVIn Launcher (Builds from Source, Requires Rust)
-1. Open **PengVIn Launcher → Mods → Browse → Sources**.
-2. Paste `https://github.com/vltg-g/VISF-PengVIn` and click **+ Add**.
-3. Click **Done**, select **VISF Intimacy**, and install it.
 
 ---
 
