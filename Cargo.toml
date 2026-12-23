@@ -10,7 +10,7 @@ name = "visf_pengvin"
 crate-type = ["cdylib"]
 
 [dependencies]
-bbc-mods = { path = "../VISF-linux" }
-intimacy = { path = "../VISF-linux/mods/intimacy" }
+bbc-mods = { path = "vendor/VISF-linux" }
+intimacy = { path = "vendor/VISF-linux/mods/intimacy" }
 pengvin-mod = { path = "vendor/pengvin-mod" }
 tracing = "0.1"

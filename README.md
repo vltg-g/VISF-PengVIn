@@ -33,10 +33,9 @@
 
 ## Building from Source
 
-Requires Rust and Cargo. The `pengvin-mod` crate (PengVIn 0.3.1) is vendored inside `pl/visf-pengvin/vendor/pengvin-mod`, so no external checkout is required.
+Requires Rust and Cargo. The `pengvin-mod` crate (PengVIn 0.3.1) is vendored inside `vendor/pengvin-mod`, so no external checkout is required.
 
 ```bash
-cd pl/visf-pengvin
 cargo build --release --locked
 ```
 
