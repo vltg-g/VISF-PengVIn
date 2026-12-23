@@ -1,6 +1,6 @@
 name = "VISF Intimacy"
 version = "0.1.25-linux"
 author = "VISF / PengVIn port"
-description = "Port VISF intimacy framework do natywnego ABI PengVIn (.so)."
+description = "Native PengVIn port of the VISF intimacy framework (.so)."
 library = "libvisf_pengvin.so"
 enabled = true
