@@ -1,6 +1,6 @@
 //! the Xbox title Paired Animation Framework & Mandy Sink Mission (`COM_KBOS_NEIGHB`) Scene Mod.
 //!
-//! Opt-in via Mod Settings -> "Intimacy" tab (`intimacy.enabled` in `mods.ini`) or `BBC_MOD_INTIMACY=1`.
+//! Enabled by default. Change `intimacy.enabled` in Mod Settings or set `BBC_MOD_INTIMACY=0` to skip loading.
 //! Zero edits to `apps/larp`; every target RVA prologue is verified offline and checked at startup
 //! before placing any detour (`3/3 hooks placed`).
 //!
@@ -117,7 +117,7 @@ use crate::rva::{
 };
 
 static START_INSTANT: OnceLock<Instant> = OnceLock::new();
-static ENABLED: AtomicBool = AtomicBool::new(false);
+static ENABLED: AtomicBool = AtomicBool::new(true);
 static AUTO_UNDRESS: AtomicBool = AtomicBool::new(true);
 static SCENE_TOASTS: AtomicBool = AtomicBool::new(true);
 const HAPTICS_NAMES: &[&str] = &["Off", "Subtle", "Medium", "Strong"];
@@ -204,7 +204,7 @@ fn scene_toast(title: &str, body: &str, duration_secs: f32) {
 }
 
 /// Manual whole-scene positioning only. Camera and gameplay collision stay enabled.
-static FREE_SCENE_MOVEMENT: AtomicBool = AtomicBool::new(false);
+static FREE_SCENE_MOVEMENT: AtomicBool = AtomicBool::new(true);
 static RESET_FREE_MOVE: AtomicBool = AtomicBool::new(false);
 
 /// Speed picked by hand during this scene (`f32` bits, `0` = none): kept across positions and packs.
@@ -2337,7 +2337,7 @@ fn register_switches() {
         group: "Intimacy",
         key: "intimacy.free_scene_movement",
         label: "Free Scene Movement",
-        help: "Allow whole-scene movement through walls, furniture and floors. Use Reset Position to return. Off by default.",
+        help: "Allow whole-scene movement through walls, furniture and floors. Use Reset Position to return.",
         get: || FREE_SCENE_MOVEMENT.load(Ordering::Relaxed),
         set: |on| {
             if FREE_SCENE_MOVEMENT.swap(on, Ordering::AcqRel) && !on && SCENE_ACTIVE.load(Ordering::Acquire) {

@@ -53,6 +53,11 @@ impl SwitchEntry {
             SwitchKind::C { set, .. } => set(v),
         }
     }
+
+    /// Returns this switch's explicit override from the legacy `mods.ini` file.
+    pub fn saved_value(self) -> Option<bool> {
+        saved_value(self.key)
+    }
 }
 
 static SWITCHES: Mutex<Vec<SwitchEntry>> = Mutex::new(Vec::new());
@@ -257,7 +262,7 @@ pub fn register_c_switch(
 
 fn register_entry(entry: SwitchEntry) {
     note_group(entry.group);
-    if let Some(on) = saved_value(entry.key) {
+    if let Some(on) = entry.saved_value() {
         entry.set(on);
     }
     let mut list = switches();

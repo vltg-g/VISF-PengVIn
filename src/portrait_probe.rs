@@ -335,6 +335,7 @@ mod tests {
     #[test]
     #[ignore = "VISF_TEST_GAME: stock Xbox 1.0.2.1 archive, read-only"]
     fn stock_valeria_and_icons_without_strangers() {
+        intimacy::set_strangers_enabled(false);
         let title = std::env::var_os("VISF_TEST_GAME").unwrap();
         load_art(Path::new(&title)).unwrap();
         let path = b"data/ttdb/ui/ttdb_ui.ttpf";

@@ -324,11 +324,13 @@ fn mirror_switches_to_pengvin_config(host: Host) {
     if let Some(list) = MIRRORED_SWITCHES.get() {
         for (idx, entry) in list.iter().enumerate() {
             let cur = entry.get();
+            // Keep legacy mods.ini preferences as the fallback for clean PengVIn configs.
+            let default = entry.saved_value().unwrap_or(true);
             if let Some(id) = cfg.register_bool(
                 entry.key,
                 entry.label,
                 entry.help,
-                cur,
+                default,
                 Some(on_bool_change),
                 idx,
             ) {
@@ -378,7 +380,7 @@ fn mirror_switches_to_pengvin_config(host: Host) {
     host.log(
         LogLevel::Info,
         &format!(
-            "visf-pengvin: mirrored {count} setting(s) into Pause -> Settings -> PengVIn -> Mods (applied={applied} saved override(s), intimacy.enabled={enabled_now:?})"
+            "visf-pengvin: mirrored {count} setting(s) into Pause -> Settings -> PengVIn -> Mods (applied={applied} value(s), intimacy.enabled={enabled_now:?})"
         ),
     );
 }
