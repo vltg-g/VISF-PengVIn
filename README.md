@@ -151,7 +151,7 @@ On Linux, the upstream Windows `.exe` patchers (`Pester-UI-Patcher.exe` and `Man
 
 ### Option 2: Via PengVIn Launcher (Builds from Source, Requires Rust)
 1. Open **PengVIn Launcher → Mods → Browse → Sources**.
-2. Paste `[https://github.com/vltg-g/VISF-PengVIn](https://github.com/vltg-g/VISF-PengVIn)` and click **+ Add**.
+2. Paste `https://github.com/vltg-g/VISF-PengVIn` and click **+ Add**.
 3. Click **Done**, select **VISF Intimacy**, and install it.
 
 ---
