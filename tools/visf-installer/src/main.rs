@@ -19,7 +19,7 @@ const CARD: Color32 = Color32::from_rgb(30, 38, 50);
 fn main() -> eframe::Result {
     let opts = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([660., 620.])
+            .with_inner_size([680., 700.])
             .with_min_inner_size([540., 480.]),
         ..Default::default()
     };
@@ -31,15 +31,15 @@ fn main() -> eframe::Result {
                 .map(PathBuf::from)
                 .filter(|p| p.is_absolute())
                 .ok_or("Missing absolute HOME")?;
+            let xdg = env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
             let job = Job {
-                game: detect(&home, env::var_os("XDG_CONFIG_HOME").map(PathBuf::from))
-                    .unwrap_or_default(),
-                mods_root: home.join(".local/share/PengVIn/mods"),
+                game: detect(&home, xdg.clone()).unwrap_or_default(),
+                mods_root: install::detect_mods(&home, xdg),
                 source: env::current_exe()?
                     .parent()
                     .ok_or("Missing executable directory")?
                     .to_owned(),
-                selected: [true; 3],
+                selected: [true, false, false],
                 language: Language::default(),
             };
             let mut visuals = egui::Visuals::dark();
@@ -148,6 +148,26 @@ impl eframe::App for App {
             }
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
+        let ui_text = self.job.language.catalog();
+        egui::TopBottomPanel::bottom("report")
+            .frame(
+                egui::Frame::new()
+                    .fill(BG)
+                    .inner_margin(egui::Margin::symmetric(22, 10)),
+            )
+            .show(ctx, |ui| {
+                if ui
+                    .add_enabled(
+                        !busy,
+                        egui::Button::new(ui_text.installer_export)
+                            .min_size(egui::vec2(ui.available_width(), 36.)),
+                    )
+                    .on_hover_text(ui_text.installer_export_hint)
+                    .clicked()
+                {
+                    self.start(ctx.clone(), Action::Report);
+                }
+            });
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(BG).inner_margin(22))
             .show(ctx, |ui| {
@@ -176,7 +196,6 @@ impl eframe::App for App {
                         });
                     });
                 });
-                let ui_text = self.job.language.catalog();
                 egui::ScrollArea::vertical().id_salt("body").show(ui, |ui| {
                     ui.add_enabled_ui(!busy, |ui| {
                         card().show(ui, |ui| {
@@ -206,11 +225,26 @@ impl eframe::App for App {
                             ui.separator();
                             ui.horizontal(|ui| {
                                 ui.strong(ui_text.installer_mod_folder);
-                                if self.job.installed() {
-                                    ui.colored_label(MINT, ui_text.installer_installed_update);
-                                } else {
-                                    ui.label(ui_text.installer_new_install);
-                                }
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if ui.button(ui_text.installer_browse).clicked()
+                                            && let Some(path) = rfd::FileDialog::new()
+                                                .set_directory(&self.job.mods_root)
+                                                .pick_folder()
+                                        {
+                                            self.job.mods_root = install::selected_root(path);
+                                        }
+                                        if self.job.installed() {
+                                            ui.colored_label(
+                                                MINT,
+                                                ui_text.installer_installed_update,
+                                            );
+                                        } else {
+                                            ui.label(ui_text.installer_new_install);
+                                        }
+                                    },
+                                );
                             });
                             ui.monospace(self.job.target().display().to_string());
                         });
@@ -218,6 +252,7 @@ impl eframe::App for App {
                             ui.set_width(ui.available_width());
                             let [install, pester, mandy] = &mut self.job.selected;
                             ui.checkbox(install, ui_text.installer_install_mod);
+                            ui.small(ui_text.installer_patch_notice);
                             ui.checkbox(pester, ui_text.installer_patch_pester)
                                 .on_hover_text("ttdb_ui.ttpf");
                             ui.checkbox(mandy, ui_text.installer_patch_mandy_texture)
@@ -246,16 +281,6 @@ impl eframe::App for App {
                                 self.start(ctx.clone(), Action::Restore);
                             }
                         });
-                        if ui
-                            .add_sized(
-                                [ui.available_width(), 36.],
-                                egui::Button::new(ui_text.installer_export),
-                            )
-                            .on_hover_text(ui_text.installer_export_hint)
-                            .clicked()
-                        {
-                            self.start(ctx.clone(), Action::Report);
-                        }
                     });
                     ui.horizontal(|ui| {
                         if busy {

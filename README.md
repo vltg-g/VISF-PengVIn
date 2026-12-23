@@ -157,9 +157,9 @@ The release archives contain these 15 base packs in `packs/` alongside the seven
 
 ### Recommended
 
-1. Download `visf-pengvin.tar.gz` from the [v0.1.1-wip release](https://github.com/vltg-g/VISF-PengVIn/releases/tag/v0.1.1-wip) and extract it. Keep `visf-installer` next to the extracted `visf-pengvin/` folder.
-2. Close the game, run `./visf-installer`, and choose your language from the dropdown. Leave all three checkboxes selected and confirm the game folder. The installer reads the game path from PengVIn's `config.toml` when available.
-3. Click **Install / Update**. The installer installs or updates the mod and all 22 animation packs, patches the Pester UI and Mandy texture `.ttpf` archives, and saves the originals alongside them with the `.bbc-orig` suffix.
+1. Download `visf-pengvin.tar.gz` from [GitHub Releases](https://github.com/vltg-g/VISF-PengVIn/releases) and extract it. Keep `visf-installer` next to the extracted `visf-pengvin/` folder.
+2. Close the game, run `./visf-installer`, and choose your language. From v0.1.2-wip, **Mod folder → Browse...** accepts either the mods directory or its `visf-pengvin/` subfolder. The installer uses `title.mods` from PengVIn’s `config.toml` when set, otherwise `~/.local/share/PengVIn/mods/`.
+3. Click **Install / Update** to install the mod and all 22 packs. From v0.1.2-wip both patches are off by default. To apply either one, confirm the game folder and select the patch before installing. Each patch changes a game `.ttpf` file and saves the original alongside it with the `.bbc-orig` suffix.
 4. Open **PengVIn Launcher → Mods** and enable **VISF Intimacy**.
 
 ### Manual
@@ -181,7 +181,9 @@ The release archives contain these 15 base packs in `packs/` alongside the seven
 
 1. Open **PengVIn Launcher → Mods → Browse → Sources**.
 2. Paste `https://github.com/vltg-g/VISF-PengVIn` and click **+ Add**.
-3. Click **Done**, select **VISF Intimacy**, and install it.
+3. Click **Done**, select **VISF Intimacy**, and install it. Enable the mod before starting the game.
+
+Starting with v0.1.2-wip, the Launcher copies `packs/` directly from the source checkout. If an older source install reports `animation not found`, refresh the source and update the mod. Check for 22 `pack.json` files and 162 `.panim` files under `visf-pengvin/packs/`. The Launcher leaves game archives untouched.
 
 ### Bug Reports
 

@@ -12,13 +12,33 @@ pub(crate) const CFG: &str = "config/visf-pengvin.toml";
 pub(crate) const MOD_ID: &str = "visf-pengvin";
 
 pub fn detect(home: &Path, xdg: Option<PathBuf>) -> Option<PathBuf> {
+    config_path(home, xdg, &["game"])
+}
+
+pub fn detect_mods(home: &Path, xdg: Option<PathBuf>) -> PathBuf {
+    config_path(home, xdg, &["title", "mods"])
+        .unwrap_or_else(|| home.join(".local/share/PengVIn/mods"))
+}
+
+// The picker accepts either the launcher's mods root or this mod's own directory.
+pub fn selected_root(mut path: PathBuf) -> PathBuf {
+    if path.ends_with(MOD_ID) {
+        path.pop();
+    }
+    path
+}
+
+fn config_path(home: &Path, xdg: Option<PathBuf>, keys: &[&str]) -> Option<PathBuf> {
     xdg.filter(|p| p.is_absolute())
         .into_iter()
         .chain([home.join(".config")])
         .find_map(|dir| {
             let text = fs::read_to_string(dir.join("PengVIn/config.toml")).ok()?;
             let doc = toml_edit::Document::parse(&text).ok()?;
-            let path = Path::new(doc.get("game")?.as_str()?);
+            let item = keys
+                .iter()
+                .try_fold(doc.as_item(), |item, key| item.get(*key))?;
+            let path = Path::new(item.as_str()?);
             if let Ok(rest) = path.strip_prefix("~") {
                 Some(home.join(rest))
             } else {

@@ -345,3 +345,37 @@ fn export_uses_downloads_and_redacts_log_tail() {
     assert!(url.contains("12%2F13") && !url.contains("example-login"));
     assert!(!entries["report.txt"].contains("Other enabled mods detected"));
 }
+
+#[test]
+fn custom_mods_folder() {
+    let (dir, mut job) = fixture();
+    let home = dir.path();
+    let standard = home.join(".local/share/PengVIn/mods");
+    assert_eq!(detect_mods(home, None), standard);
+    let config = home.join(".config/PengVIn/config.toml");
+    fs::create_dir_all(config.parent().unwrap()).unwrap();
+    fs::write(&config, "[title]\nmods = 'relative'").unwrap();
+    assert_eq!(detect_mods(home, None), standard);
+    fs::write(&config, "[title]\nmods = '~/custom mods'").unwrap();
+    job.mods_root = detect_mods(home, None);
+    assert_eq!(job.target(), home.join("custom mods/visf-pengvin"));
+    let xdg = home.join("xdg");
+    fs::create_dir_all(xdg.join("PengVIn")).unwrap();
+    fs::write(xdg.join("PengVIn/config.toml"), "title.mods = '/mnt/mods'").unwrap();
+    assert_eq!(detect_mods(home, Some(xdg)), Path::new("/mnt/mods"));
+}
+
+#[test]
+fn browse_accepts_parent_and_mod_directory() {
+    let (dir, mut job) = fixture();
+    let root = dir.path().join("custom/mods");
+    let target = root.join(MOD_ID);
+    for picked in [&root, &target] {
+        job.mods_root = selected_root(picked.clone());
+        assert_eq!(job.target(), target);
+        job.run(false, &mut |_| {}).unwrap();
+        assert!(target.join("packs/demo/pack.json").is_file());
+        assert!(root.join(".pengvin/config/visf-pengvin.toml").is_file());
+        assert!(!target.join(MOD_ID).exists());
+    }
+}

@@ -1,6 +1,10 @@
 target/
 *.so
 packs/
+!/packs/
+/packs/*/*
+!/packs/*/pack.json
+!/packs/*/*.panim
 *.log
 *.ini
 *.sav

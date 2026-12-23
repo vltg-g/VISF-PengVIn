@@ -1,0 +1,2 @@
+packs/*/*.panim binary
+packs/*/pack.json text eol=lf
