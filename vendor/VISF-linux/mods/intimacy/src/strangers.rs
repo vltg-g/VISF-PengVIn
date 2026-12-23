@@ -6,6 +6,8 @@
 //! - `people.txt`: one line per person,
 //! - a small local BC1 portrait file for each saved contact.
 
+use crate::locale::tr;
+use std::sync::LazyLock;
 use std::collections::HashSet;
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
@@ -126,16 +128,16 @@ const NAMES: [&str; 64] = [
 ];
 
 /// Public pickup spots: nobody is asked to wait inside a club.
-const SPOTS: [(Vec3, &str); 8] = [
+static SPOTS: LazyLock<[(Vec3, &str); 8]> = LazyLock::new(|| [
     (pester::GYM_AJAX_POS, "North Vice Beach"),
     (pester::GYM_VENUS_POS, "South Beach"),
     (pester::GYM_ZENITH_POS, "Downtown South"),
     (pester::GYM_DYNAMIX_POS, "Crosstown"),
     (pester::SPOT_OCEAN_BEACH_POS, "Ocean Beach"),
-    (pester::SPOT_RICO_HUXLEY_POS, "the Rico Huxley Hotel"),
+    (pester::SPOT_RICO_HUXLEY_POS, tr().strangers_the_rico_huxley_hotel),
     (pester::CLUB_THE_VAULT_POS, "The Vault"),
     (pester::CLUB_DOIGT_DOR_POS, "Doigt d'Or"),
-];
+]);
 
 #[derive(Clone, Debug, PartialEq)]
 struct Person {
@@ -371,8 +373,8 @@ fn labels(i: usize) -> &'static Labels {
             let name = NAMES[i];
             Labels {
                 name: CString::new(name).unwrap(),
-                matched: CString::new(format!("Napisz na WhatUp! – {name}")).unwrap(),
-                invite: CString::new(format!("{name}, spotkamy się?")).unwrap(),
+                matched: CString::new(tr().strangers_message(name)).unwrap(),
+                invite: CString::new(tr().strangers_invite(name)).unwrap(),
             }
         })
     })[i]
@@ -382,18 +384,15 @@ pub fn details(slot: usize) -> Option<String> {
     with_book(|b| {
         b.people.iter().find(|p| p.slot == slot).map(|p| {
             let (_, area) = nearest_spot(Vec3::new(p.pos[0], p.pos[1], p.pos[2]));
-            format!(
-                "Miejsce: okolice {area}. Data: {}. Aby usunąć, naciśnij dwukrotnie Y lub Delete.",
-                day_text(p.met_day)
-            )
+            tr().strangers_details(area, day_text(p.met_day))
         })
     })
 }
 
 /// Calendar date from days since 1970 (Howard Hinnant's algorithm).
 fn day_text(day: u64) -> String {
-    const M: [&str; 12] = [
-        "sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru",
+    let months: [&str; 12] = [
+        tr().strangers_jan, tr().strangers_feb, tr().strangers_mar, tr().strangers_apr, tr().strangers_may, tr().strangers_jun, tr().strangers_jul, tr().strangers_aug, tr().strangers_sep, tr().strangers_oct, tr().strangers_nov, tr().strangers_dec,
     ];
     let z = day as i64 + 719_468;
     let era = z.div_euclid(146_097);
@@ -403,7 +402,7 @@ fn day_text(day: u64) -> String {
     let mp = (5 * doy + 2) / 153;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + (m <= 2) as i64;
-    format!("{} {} {y}", doy - (153 * mp + 2) / 5 + 1, M[(m - 1) as usize])
+    tr().strangers_date(doy - (153 * mp + 2) / 5 + 1, months[(m - 1) as usize], y)
 }
 
 fn nearest_spot(p: Vec3) -> (Vec3, &'static str) {
@@ -423,38 +422,38 @@ fn card(p: &Person) -> PesterProfile {
         display_name_cstr: &l.name,
         card_name_cstr: &l.name,
         occupation_cstr: if p.is_club {
-            c"Poznana w klubie"
+            tr().strangers_met_at_a_club
         } else {
-            c"Poznana na ulicy"
+            tr().strangers_met_on_the_street
         },
-        bio_cstr: c"Aby usunąć, naciśnij dwukrotnie Y lub Delete.",
+        bio_cstr: tr().strangers_remove_hint,
         matched_cstr: &l.matched,
         model_key: p.model_key,
         outfit_id: None,
         portrait_tex_id: SLOT_TEX[p.slot],
         pickup_pos: if p.is_club { spot } else { met },
-        pickup_area_name: if p.is_club { area } else { "miejsce spotkania" },
+        pickup_area_name: if p.is_club { area } else { tr().strangers_the_spot_where_you_met },
         nude_profile: undress::detect_ambient_female_profile_from_worn(&p.pieces)
             .unwrap_or_else(FemaleNudeProfile::lucia_default),
-        chat_opening_cstr: c"Hej! Już myślałam, że się nie odezwiesz. Co porabiasz?",
+        chat_opening_cstr: tr().strangers_chat_opening,
         chat_resp_cstr: &l.invite,
-        chat_reply_crib_cstr: c"Jasne, mam czas. Podeślij adres, już jadę!",
+        chat_reply_crib_cstr: tr().strangers_chat_reply_crib,
         chat_reply_spot_cstr: if p.is_club {
-            c"Jasne! Podjedź po mnie tam, gdzie wysłałam ci pinezkę."
+            tr().strangers_chat_reply_club
         } else {
-            c"Jasne! Jestem tam, gdzie się poznaliśmy. Wpadnij po mnie."
+            tr().strangers_chat_reply_street
         },
     }
 }
 
 fn nobody() -> PesterProfile {
     PesterProfile {
-        display_name: "Nobody yet",
-        display_name_cstr: c"Brak kontaktów",
-        card_name_cstr: c"Brak kontaktów",
-        occupation_cstr: c"Tu znajdziesz poznane dziewczyny",
-        bio_cstr: c"Zagadaj do kogoś na ulicy albo w klubie. Jeśli flirt się uda, jej kontakt pojawi się tutaj.",
-        matched_cstr: c"Brak kontaktów",
+        display_name: tr().strangers_nobody_yet,
+        display_name_cstr: tr().strangers_empty_name,
+        card_name_cstr: tr().strangers_empty_name,
+        occupation_cstr: tr().strangers_empty_occupation,
+        bio_cstr: tr().strangers_empty_bio,
+        matched_cstr: tr().strangers_empty_name,
         model_key: 0,
         portrait_tex_id: SLOT_TEX[CAPACITY],
         outfit_id: None,
@@ -502,11 +501,11 @@ pub fn roster() -> Arc<[PesterProfile]> {
         static PROBE: OnceLock<Arc<[PesterProfile]>> = OnceLock::new();
         return PROBE.get_or_init(|| {
             let cards = [PesterProfile {
-                display_name: "Portrait test",
-                display_name_cstr: c"Portrait test",
-                card_name_cstr: c"Portrait test",
-                occupation_cstr: c"VISF Linux diagnostic",
-                bio_cstr: c"A magenta card means the replacement texture was loaded.",
+                display_name: tr().strangers_portrait_test,
+                display_name_cstr: tr().strangers_test_name,
+                card_name_cstr: tr().strangers_test_name,
+                occupation_cstr: tr().strangers_test_occupation,
+                bio_cstr: tr().strangers_test_bio,
                 ..nobody()
             }];
             pester::register_profile_labels(&cards);
@@ -557,21 +556,21 @@ pub fn remember(ped: usize, model_key: u64, pos: Vec3, is_club: bool) -> Option<
     let seed = since.as_nanos() as u64 ^ model_key.rotate_left(17);
     let result = with_book(|b| {
         if b.read_only {
-            return Err("Nie udało się odczytać kontaktów. Plik pozostał bez zmian.");
+            return Err(tr().strangers_read_failed);
         }
         let (slot, name, fresh) = if let Some(i) = b.people.iter().position(|p| same_person(p, model_key, &pieces)) {
             (b.people[i].slot, b.roster.as_ref().unwrap()[i].display_name, false)
         } else {
             let Some(slot) = b.free_slot() else {
                 return Err(if b.people.len() == CAPACITY {
-                    "Lista jest pełna. Usuń kontakt i uruchom grę ponownie."
+                    tr().strangers_full
                 } else {
-                    "Uruchom grę ponownie, by zwolnić miejsce po usuniętych zdjęciach."
+                    tr().strangers_restart_required
                 });
             };
             // Never let an orphaned portrait pass to a newly assigned contact.
             if !art::clear(slot) {
-                return Err("Nie udało się usunąć starego zdjęcia. Sprawdź folder Strangers.");
+                return Err(tr().strangers_clear_failed);
             }
             let taken = b.people.iter().map(|p| p.name.as_str()).collect();
             let name = pick_name(&taken, seed);
@@ -586,12 +585,12 @@ pub fn remember(ped: usize, model_key: u64, pos: Vec3, is_club: bool) -> Option<
                 pieces,
             };
             if from_line(&to_line(&p)).is_none() {
-                return Err("Nie udało się odczytać stroju.");
+                return Err(tr().strangers_outfit_failed);
             }
             b.people.push(p);
             if !save_people(b) {
                 b.people.pop();
-                return Err("Nie udało się zapisać kontaktu. Sprawdź folder Strangers.");
+                return Err(tr().strangers_save_failed);
             }
             refresh(b);
             (slot, name, true)
@@ -601,12 +600,12 @@ pub fn remember(ped: usize, model_key: u64, pos: Vec3, is_club: bool) -> Option<
     });
     match result {
         Err(msg) => {
-            undress::request_toast("STRANGERS", msg, 4.5);
+            undress::request_toast(tr().strangers_title, msg, 4.5);
             None
         }
         Ok((slot, name, fresh, generation)) => {
             if fresh {
-                undress::request_toast("STRANGERS", &format!("Dodano kontakt: {name}."), 4.0);
+                undress::request_toast(tr().strangers_title, &tr().strangers_added(name), 4.0);
             }
             tracing::info!("intimacy/strangers: contact {name}, slot={slot}, new={fresh}");
             if !art::has_photo(slot) {
@@ -626,19 +625,19 @@ pub fn forget(tex: u64) {
             return None;
         };
         if b.read_only || !art::clear(slot) {
-            return Some("Nie udało się usunąć zdjęcia. Kontakt zachowano.".to_owned());
+            return Some(tr().strangers_portrait_failed.to_owned());
         }
         b.generation[slot] = b.generation[slot].wrapping_add(1);
         let p = b.people.remove(i);
         if !save_people(b) {
             b.people.insert(i, p);
-            return Some("Zdjęcie usunięto, ale nie udało się usunąć kontaktu.".to_owned());
+            return Some(tr().strangers_remove_failed.to_owned());
         }
         refresh(b);
-        Some(format!("Usunięto kontakt: {}.", p.name))
+        Some(tr().strangers_removed(p.name))
     });
     if let Some(s) = result {
-        undress::request_toast("STRANGERS", &s, 3.0);
+        undress::request_toast(tr().strangers_title, &s, 3.0);
     }
 }
 
@@ -811,9 +810,12 @@ mod tests {
 
     #[test]
     fn dates_read_right() {
-        assert_eq!(day_text(0), "1 sty 1970");
-        assert_eq!(day_text(19_782), "29 lut 2024");
-        assert_eq!(day_text(20_804), "17 gru 2026");
+        let dates = [0, 19_782, 20_804].map(day_text);
+        if tr().code == "pl" {
+            assert_eq!(dates, ["1 sty 1970", "29 lut 2024", "17 gru 2026"]);
+        } else {
+            assert_eq!(dates, ["1 Jan 1970", "29 Feb 2024", "17 Dec 2026"]);
+        }
     }
 
     #[test]
@@ -897,7 +899,7 @@ mod tests {
         assert_eq!(remaining.rate_usd, 0);
         assert!(chat_profile(&[maya], 3).is_none());
         assert!(chat_profile(&[nobody()], CAPACITY).is_none());
-        assert!(chat_profile(&PESTER_PROFILES, 8).is_none());
+        assert!(chat_profile(&*PESTER_PROFILES, 8).is_none());
     }
 
     #[test]

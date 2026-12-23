@@ -62,6 +62,33 @@ impl SwitchEntry {
 
 static SWITCHES: Mutex<Vec<SwitchEntry>> = Mutex::new(Vec::new());
 
+/// An integer slider exposed by the native host's configuration UI.
+#[derive(Clone, Copy)]
+pub struct Slider {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub help: &'static str,
+    pub min: i32,
+    pub max: i32,
+    pub step: i32,
+    pub legacy_on: i32,
+    pub get: fn() -> i32,
+    pub set: fn(i32),
+}
+
+static SLIDERS: Mutex<Vec<Slider>> = Mutex::new(Vec::new());
+
+pub fn register_slider(slider: Slider) {
+    let mut list = SLIDERS.lock().unwrap_or_else(|e| e.into_inner());
+    if !list.iter().any(|entry| entry.key == slider.key) {
+        list.push(slider);
+    }
+}
+
+pub fn all_sliders() -> Vec<Slider> {
+    SLIDERS.lock().map(|list| list.clone()).unwrap_or_default()
+}
+
 /// One multi-value row of a mod (a selector: Left / Right step through `values`). The mod keeps its own value (it is
 /// not written to `mods.ini`); the screen reads `values` and `get` each time it is built, so the list may change.
 #[derive(Clone, Copy)]
@@ -338,7 +365,7 @@ pub fn resolved_ini_path() -> Option<PathBuf> {
     ini_path()
 }
 
-fn saved_value(key: &str) -> Option<bool> {
+pub fn saved_value(key: &str) -> Option<bool> {
     let text = std::fs::read_to_string(ini_path()?).ok()?;
     for line in text.lines() {
         let line = line.trim();

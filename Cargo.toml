@@ -12,6 +12,13 @@ crate-type = ["cdylib"]
 [dependencies]
 bbc-mods = { path = "vendor/VISF-linux" }
 intimacy = { path = "vendor/VISF-linux/mods/intimacy" }
-intimacy-en = { path = "dual/en/VISF-linux/mods/intimacy" }
+visf-locales = { path = "locales" }
+toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 pengvin-mod = { path = "vendor/pengvin-mod" }
 tracing = "0.1"
+
+[workspace]
+members = ["locales", "vendor/VISF-linux/mods/intimacy"]
+default-members = [".", "locales", "vendor/VISF-linux/mods/intimacy"]
+exclude = ["tools", "vendor/pengvin-mod", "vendor/VISF-linux"]
+resolver = "3"

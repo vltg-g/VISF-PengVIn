@@ -17,6 +17,8 @@
 //!   unique `_objectId` (`0x4D41_4E44`) and native selectable WhatUp! `Response` bubble `_uId` (`0x4D41_5231`),
 //!   playing the game's authentic `Text_Alert` chime (`Phone_SoundSet_Default`) via `PlaySoundFrontend` (`0x1443DD870`).
 
+use crate::locale::tr;
+use std::sync::LazyLock;
 use std::cell::{Cell, UnsafeCell};
 use std::ffi::CStr;
 use std::sync::Mutex;
@@ -228,104 +230,104 @@ impl StoryMaleContact {
     }
 }
 
-pub const STORY_MALE_CONTACTS: [StoryMaleContact; STORY_MALE_COUNT] = [
+pub static STORY_MALE_CONTACTS: LazyLock<[StoryMaleContact; STORY_MALE_COUNT]> = LazyLock::new(|| [
     // [0] Raul Bautista (`cs_raul`, `mr1_lat`, 45 outfits)
     StoryMaleContact {
         display_name: "Raul",
         display_name_cstr: c"Raul Bautista",
-        preview_cstr: c"Dziś bez roboty, Lucia. Chodź się ze mną odprężyć.",
+        preview_cstr: tr().phone_raul_preview,
         model_key: 0x0520_920F_DF95_1443,
         avatar_tex_id: TEX_CONTACT_RAUL,
         pickup_pos: POS_RAULS_HOUSEBOAT,
-        pickup_area_name: "jego łódź mieszkalna na zatoce",
+        pickup_area_name: tr().phone_raul_pickup_area_name,
         male_nude_profile: MaleNudeProfile::tan_latino(),
-        chat_opening_cstr: c"Lucia, dziś nad zatoką cisza i spokój. Napisz, jeśli chcesz na chwilę zapomnieć o skoku.",
-        chat_resp_cstr: c"Wpadnij do mnie, Raul.",
-        chat_lucia_msg_cstr: c"Dajmy dziś spokój interesom. Wpadniesz do mnie?",
-        chat_reply_crib_cstr: c"Więcej nie mów, chica. Już do ciebie jadę.",
-        chat_reply_spot_cstr: c"Podjedź nad zatokę, do mojej łodzi. Będę czekał na zewnątrz.",
+        chat_opening_cstr: tr().phone_raul_chat_opening,
+        chat_resp_cstr: tr().phone_raul_chat_resp,
+        chat_lucia_msg_cstr: tr().phone_raul_chat_lucia_msg,
+        chat_reply_crib_cstr: tr().phone_raul_chat_reply_crib,
+        chat_reply_spot_cstr: tr().phone_raul_chat_reply_spot,
     },
     // [1] Boobie Ike (`cs_boobie_ike`, `mr1_afr`, 18 outfits, built-in `0x557E_EA34` genitals)
     StoryMaleContact {
         display_name: "Boobie",
         display_name_cstr: c"Boobie Ike",
-        preview_cstr: c"Loża VIP czeka, wpadaj, kiedy chcesz ;)",
+        preview_cstr: tr().phone_boobie_preview,
         model_key: 0x1AC3_3233_2A7E_7C3F,
         avatar_tex_id: TEX_CONTACT_BOOBIE,
         pickup_pos: crate::fappages::CLUB_JACK_OF_HEARTS_POS,
-        pickup_area_name: "The Jack of Hearts w Crosstown",
+        pickup_area_name: tr().phone_boobie_pickup_area_name,
         male_nude_profile: MaleNudeProfile::deep_brown(),
-        chat_opening_cstr: c"Lucia! Boobie już ogarnął klub na dziś. Odezwij się, jeśli masz ochotę na towarzystwo w stylu Vice City.",
-        chat_resp_cstr: c"Wpadnij do mnie, Boobie.",
-        chat_lucia_msg_cstr: c"Mam wolny wieczór. Spędzimy go u mnie?",
-        chat_reply_crib_cstr: c"Więcej nie mów, mała. Już do ciebie jadę.",
-        chat_reply_spot_cstr: c"Podjedź pod Jack of Hearts w Crosstown. Zaraz wyjdę.",
+        chat_opening_cstr: tr().phone_boobie_chat_opening,
+        chat_resp_cstr: tr().phone_boobie_chat_resp,
+        chat_lucia_msg_cstr: tr().phone_boobie_chat_lucia_msg,
+        chat_reply_crib_cstr: tr().phone_boobie_chat_reply_crib,
+        chat_reply_spot_cstr: tr().phone_boobie_chat_reply_spot,
     },
     // [2] Dre'Quan Priest (`cs_drequan`, `mr1_afr`, 36 outfits)
     StoryMaleContact {
         display_name: "Dre'Quan",
         display_name_cstr: c"Dre'Quan Priest",
-        preview_cstr: c"Skończyłem w studiu. Jak jeszcze nie śpisz, to pisz.",
+        preview_cstr: tr().phone_dre_quan_preview,
         model_key: 0x7BEC_E054_2858_499B,
         avatar_tex_id: TEX_CONTACT_DREQUAN,
         pickup_pos: crate::fappages::CLUB_JACK_OF_HEARTS_POS,
-        pickup_area_name: "The Jack of Hearts w Crosstown",
+        pickup_area_name: tr().phone_dre_quan_pickup_area_name,
         male_nude_profile: MaleNudeProfile::deep_brown(),
-        chat_opening_cstr: c"Siema, Lucia. Właśnie skończyłem w studiu. Jak chcesz odpocząć od tego szaleństwa, to pisz.",
-        chat_resp_cstr: c"Wpadnij do mnie, Dre'Quan.",
-        chat_lucia_msg_cstr: c"Oj, przyda mi się przerwa. Wpadniesz do mnie?",
-        chat_reply_crib_cstr: c"Jasne. Już lecę do ciebie na chatę ;)",
-        chat_reply_spot_cstr: c"Zgarnij mnie spod Jack of Hearts w Crosstown.",
+        chat_opening_cstr: tr().phone_dre_quan_chat_opening,
+        chat_resp_cstr: tr().phone_dre_quan_chat_resp,
+        chat_lucia_msg_cstr: tr().phone_dre_quan_chat_lucia_msg,
+        chat_reply_crib_cstr: tr().phone_dre_quan_chat_reply_crib,
+        chat_reply_spot_cstr: tr().phone_dre_quan_chat_reply_spot,
     },
     // [3] Brian Heder (`cs_brian_heder`, `mr1_cau`, 20 outfits)
     StoryMaleContact {
         display_name: "Brian",
         display_name_cstr: c"Brian Heder",
-        preview_cstr: c"Dziś na Keys spokój. Napijmy się czegoś.",
+        preview_cstr: tr().phone_brian_preview,
         model_key: 0xB691_2A80_ED6C_91A8,
         avatar_tex_id: TEX_CONTACT_BRIAN,
         pickup_pos: POS_BRIANS_BOATWORKS,
-        pickup_area_name: "Brian's Boatworks w Key Lento",
+        pickup_area_name: tr().phone_brian_pickup_area_name,
         male_nude_profile: MaleNudeProfile::caucasian(),
-        chat_opening_cstr: c"Hej, Lucia. Lori wyjechała, a stocznię już zamknąłem. Napisz, jak będziesz miała ochotę na towarzystwo.",
-        chat_resp_cstr: c"Wpadnij do mnie, Brian.",
-        chat_lucia_msg_cstr: c"Brzmi nieźle. Wpadniesz do mnie?",
-        chat_reply_crib_cstr: c"Biorę butelkę i jadę prosto do ciebie.",
-        chat_reply_spot_cstr: c"Podjedź pod Brian's Boatworks w Key Lento. Będę czekał przed wejściem.",
+        chat_opening_cstr: tr().phone_brian_chat_opening,
+        chat_resp_cstr: tr().phone_brian_chat_resp,
+        chat_lucia_msg_cstr: tr().phone_brian_chat_lucia_msg,
+        chat_reply_crib_cstr: tr().phone_brian_chat_reply_crib,
+        chat_reply_spot_cstr: tr().phone_brian_chat_reply_spot,
     },
     // [4] Cal Hampton (`cs_cal`, `mr1_cau`, 45 outfits)
     StoryMaleContact {
         display_name: "Cal",
         display_name_cstr: c"Cal Hampton",
-        preview_cstr: c"Dla odmiany odpuściłem nasłuch... Spotkamy się?",
+        preview_cstr: tr().phone_cal_preview,
         model_key: 0x78B2_6FDE_4636_0CD8,
         avatar_tex_id: TEX_CONTACT_DEFAULT,
         pickup_pos: POS_RUSTY_ANCHOR,
-        pickup_area_name: "The Rusty Anchor w Key Lento",
+        pickup_area_name: tr().phone_cal_pickup_area_name,
         male_nude_profile: MaleNudeProfile::caucasian(),
-        chat_opening_cstr: c"Hej, Lucia, w końcu oderwałem się od radia. Jak ci się nudzi, to pisz.",
-        chat_resp_cstr: c"Wpadnij do mnie, Cal.",
-        chat_lucia_msg_cstr: c"Przydałoby mi się towarzystwo. Wpadniesz do mnie?",
-        chat_reply_crib_cstr: c"O rany, serio? Już jadę!",
-        chat_reply_spot_cstr: c"Stoję przed The Rusty Anchor w Key Lento. Zgarnij mnie!",
+        chat_opening_cstr: tr().phone_cal_chat_opening,
+        chat_resp_cstr: tr().phone_cal_chat_resp,
+        chat_lucia_msg_cstr: tr().phone_cal_chat_lucia_msg,
+        chat_reply_crib_cstr: tr().phone_cal_chat_reply_crib,
+        chat_reply_spot_cstr: tr().phone_cal_chat_reply_spot,
     },
     // [5] Jason Duval (`player_story000_01`, `mr1_cau`, native `0x7D49_E472` genitals)
     StoryMaleContact {
         display_name: "Jason",
         display_name_cstr: c"Jason",
-        preview_cstr: c"Już tęsknię, skarbie. Napisz, jak będziesz wolna ;)",
+        preview_cstr: tr().phone_jason_preview,
         model_key: JASON_MODEL_KEY,
         avatar_tex_id: TEX_CONTACT_JASON_AVATAR,
         pickup_pos: POS_RUSTY_ANCHOR,
-        pickup_area_name: "The Rusty Anchor w Key Lento",
+        pickup_area_name: tr().phone_jason_pickup_area_name,
         male_nude_profile: MaleNudeProfile::jason_native(),
-        chat_opening_cstr: c"Hej, skarbie, cały dzień o tobie myślę. Daj znać, kiedy chcesz mnie mieć tylko dla siebie ;)",
-        chat_resp_cstr: c"Chodź tu do mnie, Jason ;)",
-        chat_lucia_msg_cstr: c"Koniec gadania, zaraz masz być u mnie ;)",
-        chat_reply_crib_cstr: c"Już jadę prosto do ciebie, skarbie ;)",
-        chat_reply_spot_cstr: c"Zgarnij mnie spod The Rusty Anchor. Już czekam.",
+        chat_opening_cstr: tr().phone_jason_chat_opening,
+        chat_resp_cstr: tr().phone_jason_chat_resp,
+        chat_lucia_msg_cstr: tr().phone_jason_chat_lucia_msg,
+        chat_reply_crib_cstr: tr().phone_jason_chat_reply_crib,
+        chat_reply_spot_cstr: tr().phone_jason_chat_reply_spot,
     },
-];
+]);
 
 #[inline]
 fn story_male_index_from_obj_id(obj_id: u32) -> Option<usize> {
@@ -391,25 +393,14 @@ const TXT_ESCORT_RESP: u32 = 0xBEBE_5361;
 const TXT_ESCORT_JASON_MSG: u32 = 0xBEBE_5362;
 const TXT_ESCORT_REPLY: u32 = 0xBEBE_5363;
 const TXT_ESCORT_RESP_AGAIN: u32 = 0xBEBE_5364;
-const RAW_ESCORT_JASON_MSG: &CStr = c"Piszę w sprawie ogłoszenia na Fappages. Chcę się umówić na dziś wieczór.";
-const RAW_ESCORT_RESP_AGAIN: &CStr = c"Umówić się znowu i wpaść?";
-const RAW_PESTER_JASON_MSG: &CStr = c"Hej! Mamy parę na Pester. Spotkajmy się!";
-const RAW_PESTER_RESP_AGAIN: &CStr = c"Nadal masz ochotę się spotkać?";
 const PESTER_CHAT_OFFSET: i32 = 1000;
 // Keep the contact identity through the typing delay even after the phone closes
 // or the player switches from Strangers back to Pester.
 const STRANGERS_CHAT_OFFSET: i32 = 1500;
-const RAW_STRANGERS_JASON_MSG: &CStr = c"Hej, miło było cię poznać! Spotkamy się jeszcze raz?";
 const STORY_MALE_CHAT_OFFSET: i32 = 2000;
 const JASON_LUCIA_CHAT_IDX: i32 = 3000;
 
 const RAW_LUCIA_NAME: &CStr = c"Lucia";
-const RAW_LUCIA_PREVIEW: &CStr = c"Gdzie jesteś, skarbie? Chodź, spędzimy trochę czasu razem ;)";
-const RAW_LUCIA_OPENING: &CStr = c"Hej, skarbie ;) Już się nabiegałeś po całej Leonidzie? Napisz, jak zechcesz mnie mieć tylko dla siebie.";
-const RAW_LUCIA_RESP: &CStr = c"Chodź tu do mnie, Lucia ;)";
-const RAW_LUCIA_JASON_MSG: &CStr = c"Rzuć wszystko. Masz ochotę pobyć trochę sam na sam?";
-const RAW_LUCIA_REPLY_CRIB: &CStr = c"Więcej nie mów, skarbie ;) Już do ciebie jadę!";
-const RAW_LUCIA_REPLY_SPOT: &CStr = c"Zgarnij mnie spod The Rusty Anchor. Będę czekać ;)";
 
 fn jason_lucia_companion_spec() -> crate::bootycall::CompanionSpec {
     crate::bootycall::CompanionSpec {
@@ -418,7 +409,7 @@ fn jason_lucia_companion_spec() -> crate::bootycall::CompanionSpec {
         outfit_id: None,
         prompt_name_hash: TXT_JASON_LUCIA_NAME,
         pickup_pos: POS_RUSTY_ANCHOR,
-        pickup_area_name: "The Rusty Anchor w Key Lento",
+        pickup_area_name: tr().phone_lucia_pickup_area_name,
         requires_pipework: false,
         is_mandy_bootycall: false,
         rate_usd: 0,
@@ -448,12 +439,12 @@ fn active_partner_info(slot_idx: i32) -> Option<ActivePartnerInfo> {
             display_name: "Lucia",
             name_label_hash: TXT_JASON_LUCIA_NAME,
             portrait_tex_id: TEX_CONTACT_LUCIA_AVATAR,
-            chat_opening_cstr: RAW_LUCIA_OPENING,
-            chat_resp_cstr: RAW_LUCIA_RESP,
-            chat_jason_cstr: RAW_LUCIA_JASON_MSG,
-            chat_reply_crib_cstr: RAW_LUCIA_REPLY_CRIB,
-            chat_reply_spot_cstr: RAW_LUCIA_REPLY_SPOT,
-            chat_resp_again_cstr: RAW_RESP_INVITE_AGAIN,
+            chat_opening_cstr: tr().whatup_lucia_opening,
+            chat_resp_cstr: tr().whatup_lucia_resp,
+            chat_jason_cstr: tr().whatup_lucia_jason_msg,
+            chat_reply_crib_cstr: tr().whatup_lucia_reply_crib,
+            chat_reply_spot_cstr: tr().whatup_lucia_reply_spot,
+            chat_resp_again_cstr: tr().whatup_resp_invite_again,
             companion_spec: jason_lucia_companion_spec(),
         });
     }
@@ -469,7 +460,7 @@ fn active_partner_info(slot_idx: i32) -> Option<ActivePartnerInfo> {
             chat_jason_cstr: sm.chat_lucia_msg_cstr,
             chat_reply_crib_cstr: sm.chat_reply_crib_cstr,
             chat_reply_spot_cstr: sm.chat_reply_spot_cstr,
-            chat_resp_again_cstr: RAW_RESP_INVITE_AGAIN,
+            chat_resp_again_cstr: tr().whatup_resp_invite_again,
             companion_spec: sm.to_companion_spec(idx),
         });
     }
@@ -478,14 +469,14 @@ fn active_partner_info(slot_idx: i32) -> Option<ActivePartnerInfo> {
         let ad = &crate::fappages::active_ads()[idx];
         let client_mode = crate::fappages::is_lucia_client_mode_active();
         let sent_msg = if client_mode {
-            c"Wchodź na górę, drzwi są otwarte. Weź gotówkę ;)"
+            tr().whatup_client_invite
         } else {
-            RAW_ESCORT_JASON_MSG
+            tr().whatup_escort_jason_msg
         };
         let resp_again = if client_mode {
-            c"Zaproś go znowu do siebie ;)"
+            tr().whatup_client_repeat
         } else {
-            RAW_ESCORT_RESP_AGAIN
+            tr().whatup_escort_resp_again
         };
         return Some(ActivePartnerInfo {
             display_name: ad.display_name,
@@ -515,10 +506,10 @@ fn active_partner_info(slot_idx: i32) -> Option<ActivePartnerInfo> {
             portrait_tex_id: p.portrait_tex_id,
             chat_opening_cstr: p.chat_opening_cstr,
             chat_resp_cstr: p.chat_resp_cstr,
-            chat_jason_cstr: if stranger { RAW_STRANGERS_JASON_MSG } else { RAW_PESTER_JASON_MSG },
+            chat_jason_cstr: if stranger { tr().whatup_strangers_jason_msg } else { tr().whatup_pester_jason_msg },
             chat_reply_crib_cstr: p.chat_reply_crib_cstr,
             chat_reply_spot_cstr: p.chat_reply_spot_cstr,
-            chat_resp_again_cstr: RAW_PESTER_RESP_AGAIN,
+            chat_resp_again_cstr: tr().whatup_pester_resp_again,
             companion_spec: if stranger { p.to_companion_spec(idx) } else { crate::pester::active_profile_to_companion_spec(idx) },
         });
     }
@@ -536,22 +527,12 @@ const PAR_STR_SUBTYPE_HASH64: u8 = 0x0E;
 const PAR_STRUCT_SUBTYPE_EMBEDDED: u8 = 0x00;
 
 const RAW_NAME_MANDY: &CStr = c"Mandy";
-const RAW_PREVIEW_IDLE: &CStr = c"Pisz, kiedy tylko zechcesz trochę towarzystwa ;)";
-const RAW_PREVIEW_INVITED: &CStr = c"No pewnie! Przyjedź po mnie ;)";
-const RAW_MSG_OPENING: &CStr = c"Hej, Jason, jeszcze raz dzięki za naprawę zlewu. Pisz, kiedy tylko zechcesz trochę towarzystwa ;)";
-const RAW_RESP_INVITE: &CStr = c"Wpadniesz do mnie?";
-const RAW_MSG_JASON_INVITE: &CStr = c"Wpadniesz do mnie?";
-const RAW_MSG_MANDY_REPLY: &CStr = c"No pewnie! Przyjedź po mnie albo sama do ciebie wpadnę ;)";
-const RAW_MSG_TYPING: &CStr = c"Mandy pisze...";
-const RAW_RESP_INVITE_AGAIN: &CStr = c"Nadal masz ochotę do mnie wpaść?";
-const RAW_PREVIEW_FOLLOWUP: &CStr = c"Było bosko... Pisz, jak najdzie cię ochota na drugą rundę ;)";
-const RAW_MSG_FOLLOWUP: &CStr = c"Było bosko, Jason... Pisz, jak tylko najdzie cię ochota na drugą rundę ;)";
 
 /// Conversation progression state for Mandy's WhatUp! thread.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChatState {
-    /// Opening message from Mandy + selectable native `"Wpadniesz do mnie?"` response bubble.
+    /// Opening message from Mandy + selectable native `"Want to come over to my place?"` response bubble.
     ReadyToInvite = 0,
     /// Jason sent his text; Mandy is typing for ~1.5 s.
     MandyTyping = 1,
@@ -590,7 +571,25 @@ static MANDY_CHAT_OPEN: AtomicBool = AtomicBool::new(false);
 /// `-1` = Mandy's stock Bootycall chatroom; `0..AD_COUNT` = Fappages escort WhatUp! booking chatroom.
 static ACTIVE_ESCORT_IDX: AtomicI32 = AtomicI32::new(-1);
 static MANDY_AVATAR_TEX_ID: AtomicU64 = AtomicU64::new(0);
-static PENDING_COMPANION_INVITE: Mutex<Option<crate::bootycall::CompanionSpec>> = Mutex::new(None);
+#[derive(Default)]
+struct PendingInvites(std::collections::VecDeque<(u64, bool, crate::bootycall::CompanionSpec)>);
+
+impl PendingInvites {
+    fn push(&mut self, now: u64, female: bool, spec: crate::bootycall::CompanionSpec) {
+        self.0.push_back((now.saturating_add(1500), female, spec));
+    }
+
+    fn take_due(&mut self, now: u64, female: bool) -> Option<crate::bootycall::CompanionSpec> {
+        while self.0.front().is_some_and(|&(due, _, _)| due <= now) {
+            let (_, owner, spec) = self.0.pop_front()?;
+            if owner == female { return Some(spec); }
+        }
+        None
+    }
+}
+
+static INVITES: Mutex<PendingInvites> = Mutex::new(PendingInvites(std::collections::VecDeque::new()));
+
 static IN_CONTACTS_SCREEN: AtomicBool = AtomicBool::new(false);
 static ENTERED_CHAT_FROM_CONTACTS: AtomicBool = AtomicBool::new(false);
 static LAST_FOCUSED_OBJ_ID: AtomicU32 = AtomicU32::new(0);
@@ -605,7 +604,6 @@ static PENDING_TRANSITION_HASH: AtomicU32 = AtomicU32::new(0);
 static PENDING_TRANSITION2_HASH: AtomicU32 = AtomicU32::new(0);
 static PENDING_TRANSITION_RETRIES: AtomicU8 = AtomicU8::new(0);
 static PENDING_CHAT_REFRESH: AtomicBool = AtomicBool::new(false);
-static BOOTYCALL_INVITE_PENDING: AtomicBool = AtomicBool::new(false);
 static LOGGED_PHONE_EVENTS: AtomicU32 = AtomicU32::new(0);
 static LOGGED_CHAT_REDIRECTS: AtomicU32 = AtomicU32::new(0);
 
@@ -632,28 +630,25 @@ pub fn set_enabled(on: bool) {
         UNLOCKED_CACHED.store(false, Ordering::Release);
         JASON_FREEROAM_UNLOCKED.store(false, Ordering::Release);
         LUCIA_UNLOCKED_CACHED.store(false, Ordering::Release);
+        clear_accepted_invites();
         crate::bootycall::request_abort();
     }
 }
 
-/// Returns true if Mandy has accepted a WhatUp! bootycall invite and is waiting to be picked up / spawned.
-#[allow(dead_code)]
-pub fn take_invite_accepted() -> bool {
-    BOOTYCALL_INVITE_PENDING.swap(false, Ordering::AcqRel)
+/// Preserve every completed app reply until the companion manager accepts it.
+pub fn take_companion_invite_accepted() -> Option<crate::bootycall::CompanionSpec> {
+    let player = local_player_ped().filter(|&p| is_ped_live(p))?;
+    if is_on_mission() {
+        clear_accepted_invites();
+        return None;
+    }
+    INVITES.lock().ok()?.take_due(crate::now_ms(), is_lucia_ped(player))
 }
 
-/// Returns the next accepted companion invite (`CompanionSpec::mandy()` or a booked Fappages stripper).
-pub fn take_companion_invite_accepted() -> Option<crate::bootycall::CompanionSpec> {
-    if let Ok(mut slot) = PENDING_COMPANION_INVITE.lock() {
-        if let Some(spec) = slot.take() {
-            BOOTYCALL_INVITE_PENDING.store(false, Ordering::Release);
-            return Some(spec);
-        }
+pub(crate) fn clear_accepted_invites() {
+    if let Ok(mut queue) = INVITES.lock() {
+        queue.0.clear();
     }
-    if BOOTYCALL_INVITE_PENDING.swap(false, Ordering::AcqRel) {
-        return Some(crate::bootycall::CompanionSpec::mandy());
-    }
-    None
 }
 
 #[inline]
@@ -762,7 +757,7 @@ fn is_suppressed_during_pending_transition(event_hash: u32, hash_param: u32) -> 
 }
 
 /// Opens a live native WhatUp! chatroom for a Fappages stripper (`ad_idx`) so Jason can book her
-/// via classic Backpage "Umów się przez SMS" flow (reusing VISF's live-verified WhatUp! chatroom engine).
+/// via classic Backpage "Text to Book" flow (reusing VISF's live-verified WhatUp! chatroom engine).
 pub fn open_escort_booking_chat(ad_idx: usize) {
     let idx = ad_idx.min(crate::fappages::AD_COUNT - 1);
     let ad = &crate::fappages::active_ads()[idx];
@@ -776,25 +771,22 @@ pub fn open_escort_booking_chat(ad_idx: usize) {
     let rate = crate::fappages::effective_ad_rate(idx);
     let sent_msg = if client_mode {
         if near_crib {
-            c"Wchodź na górę, drzwi są otwarte. Weź gotówkę ;)"
+            tr().whatup_client_invite
         } else {
-            c"Spotkajmy się u mnie w Crosstown. Już wracam ;)"
+            tr().whatup_client_address
         }
     } else {
-        RAW_ESCORT_JASON_MSG
+        tr().whatup_escort_jason_msg
     };
     let resp_again = if client_mode {
-        c"Zaproś go znowu do siebie ;)"
+        tr().whatup_client_repeat
     } else {
-        RAW_ESCORT_RESP_AGAIN
+        tr().whatup_escort_resp_again
     };
 
     bbc_mods::pause_entries::set_label(TXT_ESCORT_OPENING, Some(ad.chat_opening_cstr));
     if client_mode && crate::fappages::lucia_listing_tier() == crate::fappages::LuciaListingTier::VipHighRoller {
-        if let Ok(r) = std::ffi::CString::new(format!(
-            "Zgódź się: {} (+${rate} VIP) — Przyjedź do mnie",
-            ad.display_name
-        )) {
+        if let Ok(r) = std::ffi::CString::new(tr().whatup_accept_client(ad.display_name, rate)) {
             bbc_mods::pause_entries::set_label(TXT_ESCORT_RESP, Some(Box::leak(r.into_boxed_c_str())));
         } else {
             bbc_mods::pause_entries::set_label(TXT_ESCORT_RESP, Some(ad.chat_resp_cstr));
@@ -858,9 +850,9 @@ pub fn open_pester_match_chat(profile_idx: usize) {
 
     bbc_mods::pause_entries::set_label(TXT_ESCORT_OPENING, Some(p.chat_opening_cstr));
     bbc_mods::pause_entries::set_label(TXT_ESCORT_RESP, Some(p.chat_resp_cstr));
-    bbc_mods::pause_entries::set_label(TXT_ESCORT_JASON_MSG, Some(if slot.is_some() { RAW_STRANGERS_JASON_MSG } else { RAW_PESTER_JASON_MSG }));
+    bbc_mods::pause_entries::set_label(TXT_ESCORT_JASON_MSG, Some(if slot.is_some() { tr().whatup_strangers_jason_msg } else { tr().whatup_pester_jason_msg }));
     bbc_mods::pause_entries::set_label(TXT_ESCORT_REPLY, Some(reply_cstr));
-    bbc_mods::pause_entries::set_label(TXT_ESCORT_RESP_AGAIN, Some(RAW_PESTER_RESP_AGAIN));
+    bbc_mods::pause_entries::set_label(TXT_ESCORT_RESP_AGAIN, Some(tr().whatup_pester_resp_again));
 
     let chat = slot.map_or(PESTER_CHAT_OFFSET + idx as i32, |s| STRANGERS_CHAT_OFFSET + s as i32);
     ACTIVE_ESCORT_IDX.store(chat, Ordering::Release);
@@ -914,7 +906,7 @@ fn open_story_male_chat(story_idx: usize, from_contacts: bool) {
     bbc_mods::pause_entries::set_label(TXT_ESCORT_RESP, Some(sm.chat_resp_cstr));
     bbc_mods::pause_entries::set_label(TXT_ESCORT_JASON_MSG, Some(sm.chat_lucia_msg_cstr));
     bbc_mods::pause_entries::set_label(TXT_ESCORT_REPLY, Some(reply_cstr));
-    bbc_mods::pause_entries::set_label(TXT_ESCORT_RESP_AGAIN, Some(RAW_RESP_INVITE_AGAIN));
+    bbc_mods::pause_entries::set_label(TXT_ESCORT_RESP_AGAIN, Some(tr().whatup_resp_invite_again));
 
     ACTIVE_ESCORT_IDX.store(STORY_MALE_CHAT_OFFSET + idx as i32, Ordering::Release);
     CHAT_STATE.store(ChatState::ReadyToInvite as u8, Ordering::Release);
@@ -962,13 +954,13 @@ fn open_jason_lucia_chat(from_contacts: bool) {
     let near_crib = local_player_ped()
         .and_then(crate::rva::entity_world_pos)
         .is_some_and(|pos| crate::bootycall::select_spawn_mode_live(pos) == crate::bootycall::SpawnMode::WalkUpAtJasonsCrib);
-    let reply_cstr = if near_crib { RAW_LUCIA_REPLY_CRIB } else { RAW_LUCIA_REPLY_SPOT };
+    let reply_cstr = if near_crib { tr().whatup_lucia_reply_crib } else { tr().whatup_lucia_reply_spot };
 
-    bbc_mods::pause_entries::set_label(TXT_ESCORT_OPENING, Some(RAW_LUCIA_OPENING));
-    bbc_mods::pause_entries::set_label(TXT_ESCORT_RESP, Some(RAW_LUCIA_RESP));
-    bbc_mods::pause_entries::set_label(TXT_ESCORT_JASON_MSG, Some(RAW_LUCIA_JASON_MSG));
+    bbc_mods::pause_entries::set_label(TXT_ESCORT_OPENING, Some(tr().whatup_lucia_opening));
+    bbc_mods::pause_entries::set_label(TXT_ESCORT_RESP, Some(tr().whatup_lucia_resp));
+    bbc_mods::pause_entries::set_label(TXT_ESCORT_JASON_MSG, Some(tr().whatup_lucia_jason_msg));
     bbc_mods::pause_entries::set_label(TXT_ESCORT_REPLY, Some(reply_cstr));
-    bbc_mods::pause_entries::set_label(TXT_ESCORT_RESP_AGAIN, Some(RAW_RESP_INVITE_AGAIN));
+    bbc_mods::pause_entries::set_label(TXT_ESCORT_RESP_AGAIN, Some(tr().whatup_resp_invite_again));
 
     ACTIVE_ESCORT_IDX.store(JASON_LUCIA_CHAT_IDX, Ordering::Release);
     CHAT_STATE.store(ChatState::ReadyToInvite as u8, Ordering::Release);
@@ -1024,14 +1016,14 @@ pub fn on_hangout_completed() {
     unsafe {
         let root = &mut *ROOT_DATA.get();
         root.conv.body_label = TXT_PREVIEW_FOLLOWUP;
-        root.conv.body_raw_text = RAW_PREVIEW_FOLLOWUP.as_ptr();
+        root.conv.body_raw_text = tr().whatup_preview_followup.as_ptr();
         root.conv.has_unread = 1;
         root.bodies[0].primary_text = TXT_MSG_FOLLOWUP;
-        root.bodies[0].primary_raw_text = RAW_MSG_FOLLOWUP.as_ptr();
+        root.bodies[0].primary_raw_text = tr().whatup_msg_followup.as_ptr();
         root.bodies[2].primary_text = TXT_MSG_TYPING_STATUS;
-        root.bodies[2].primary_raw_text = RAW_MSG_TYPING.as_ptr();
+        root.bodies[2].primary_raw_text = tr().whatup_msg_typing.as_ptr();
         root.resp0.response_text = TXT_RESP_INVITE;
-        root.resp0.response_raw_text = RAW_RESP_INVITE.as_ptr();
+        root.resp0.response_raw_text = tr().whatup_resp_invite.as_ptr();
     }
     play_text_alert_sound();
     notify_datamodel_property(&[HASH_ROOT_MANDY, HASH_FIELD_CONV, HASH_BODY_LABEL]);
@@ -1046,7 +1038,7 @@ pub fn on_hangout_completed() {
 fn reset_chat_for_save_switch() {
     CHAT_STATE.store(ChatState::ReadyToInvite as u8, Ordering::Release);
     TYPING_DONE_AT_MS.store(0, Ordering::Release);
-    BOOTYCALL_INVITE_PENDING.store(false, Ordering::Release);
+    clear_accepted_invites();
     MANDY_CHAT_OPEN.store(false, Ordering::Release);
     ENTERED_CHAT_FROM_CONTACTS.store(false, Ordering::Release);
     LAST_FOCUSED_OBJ_ID.store(0, Ordering::Release);
@@ -1055,14 +1047,14 @@ fn reset_chat_for_save_switch() {
     unsafe {
         let root = &mut *ROOT_DATA.get();
         root.conv.body_label = TXT_PREVIEW_IDLE;
-        root.conv.body_raw_text = RAW_PREVIEW_IDLE.as_ptr();
+        root.conv.body_raw_text = tr().whatup_preview_idle.as_ptr();
         root.conv.has_unread = 0;
         root.bodies[0].primary_text = TXT_MSG_OPENING;
-        root.bodies[0].primary_raw_text = RAW_MSG_OPENING.as_ptr();
+        root.bodies[0].primary_raw_text = tr().whatup_msg_opening.as_ptr();
         root.bodies[2].primary_text = TXT_MSG_TYPING_STATUS;
-        root.bodies[2].primary_raw_text = RAW_MSG_TYPING.as_ptr();
+        root.bodies[2].primary_raw_text = tr().whatup_msg_typing.as_ptr();
         root.resp0.response_text = TXT_RESP_INVITE;
-        root.resp0.response_raw_text = RAW_RESP_INVITE.as_ptr();
+        root.resp0.response_raw_text = tr().whatup_resp_invite.as_ptr();
     }
 }
 
@@ -1083,24 +1075,24 @@ fn should_expose_lucia_contacts() -> bool {
 
 /// Registers all native WhatUp! / Contacts text labels via `bbc_mods::pause_entries::set_label`.
 pub fn register_labels() {
-    bbc_mods::pause_entries::set_label(TXT_PREVIEW_IDLE, Some(c"Pisz, kiedy tylko zechcesz trochę towarzystwa ;)"));
-    bbc_mods::pause_entries::set_label(TXT_PREVIEW_INVITED, Some(c"No pewnie! Przyjedź po mnie ;)"));
-    bbc_mods::pause_entries::set_label(TXT_MSG_OPENING, Some(RAW_MSG_OPENING));
-    bbc_mods::pause_entries::set_label(TXT_RESP_INVITE, Some(RAW_RESP_INVITE));
-    bbc_mods::pause_entries::set_label(TXT_MSG_JASON_INVITE, Some(RAW_MSG_JASON_INVITE));
-    bbc_mods::pause_entries::set_label(TXT_MSG_MANDY_REPLY, Some(RAW_MSG_MANDY_REPLY));
-    bbc_mods::pause_entries::set_label(TXT_MSG_TYPING_STATUS, Some(RAW_MSG_TYPING));
-    bbc_mods::pause_entries::set_label(TXT_RESP_INVITE_AGAIN, Some(RAW_RESP_INVITE_AGAIN));
-    bbc_mods::pause_entries::set_label(TXT_PREVIEW_FOLLOWUP, Some(RAW_PREVIEW_FOLLOWUP));
-    bbc_mods::pause_entries::set_label(TXT_MSG_FOLLOWUP, Some(RAW_MSG_FOLLOWUP));
-    bbc_mods::pause_entries::set_label(TXT_PROMPT_SEND, Some(c"Wyślij"));
-    bbc_mods::pause_entries::set_label(TXT_PROMPT_BACK, Some(c"Wstecz"));
+    bbc_mods::pause_entries::set_label(TXT_PREVIEW_IDLE, Some(tr().whatup_preview_idle));
+    bbc_mods::pause_entries::set_label(TXT_PREVIEW_INVITED, Some(tr().whatup_preview_invited));
+    bbc_mods::pause_entries::set_label(TXT_MSG_OPENING, Some(tr().whatup_msg_opening));
+    bbc_mods::pause_entries::set_label(TXT_RESP_INVITE, Some(tr().whatup_resp_invite));
+    bbc_mods::pause_entries::set_label(TXT_MSG_JASON_INVITE, Some(tr().whatup_resp_invite));
+    bbc_mods::pause_entries::set_label(TXT_MSG_MANDY_REPLY, Some(tr().whatup_msg_mandy_reply));
+    bbc_mods::pause_entries::set_label(TXT_MSG_TYPING_STATUS, Some(tr().whatup_msg_typing));
+    bbc_mods::pause_entries::set_label(TXT_RESP_INVITE_AGAIN, Some(tr().whatup_resp_invite_again));
+    bbc_mods::pause_entries::set_label(TXT_PREVIEW_FOLLOWUP, Some(tr().whatup_preview_followup));
+    bbc_mods::pause_entries::set_label(TXT_MSG_FOLLOWUP, Some(tr().whatup_msg_followup));
+    bbc_mods::pause_entries::set_label(TXT_PROMPT_SEND, Some(tr().phone_send));
+    bbc_mods::pause_entries::set_label(TXT_PROMPT_BACK, Some(tr().phone_back));
     for (i, sm) in STORY_MALE_CONTACTS.iter().enumerate() {
         bbc_mods::pause_entries::set_label(TXT_STORY_MALE_NAME_BASE + i as u32, Some(sm.display_name_cstr));
         bbc_mods::pause_entries::set_label(TXT_STORY_MALE_PREVIEW_BASE + i as u32, Some(sm.preview_cstr));
     }
     bbc_mods::pause_entries::set_label(TXT_JASON_LUCIA_NAME, Some(RAW_LUCIA_NAME));
-    bbc_mods::pause_entries::set_label(TXT_JASON_LUCIA_PREVIEW, Some(RAW_LUCIA_PREVIEW));
+    bbc_mods::pause_entries::set_label(TXT_JASON_LUCIA_PREVIEW, Some(tr().whatup_lucia_preview));
 }
 
 // =================================================================================================
@@ -1712,7 +1704,7 @@ impl MandyRootBlob {
     }
 }
 
-const fn init_story_contacts() -> [MandyContactData; STORY_MALE_COUNT] {
+fn init_story_contacts() -> [MandyContactData; STORY_MALE_COUNT] {
     let mut out = [MandyContactData {
         object_id: 0,
         contact_name_label: 0,
@@ -1734,7 +1726,7 @@ const fn init_story_contacts() -> [MandyContactData; STORY_MALE_COUNT] {
     out
 }
 
-const fn init_story_convs() -> [MandyConvData; STORY_MALE_COUNT] {
+fn init_story_convs() -> [MandyConvData; STORY_MALE_COUNT] {
     let mut out = [MandyConvData {
         object_id: 0,
         header_label: 0,
@@ -1791,7 +1783,8 @@ const _: () = {
 };
 
 // --- Static DataModel root instance & owning `SharedPtr16` handle ---
-static ROOT_DATA: SyncCell<MandyRootData> = SyncCell::new(MandyRootData {
+// Keep the native data model at one stable address, including its raw C pointers.
+static ROOT_DATA: LazyLock<&'static SyncCell<MandyRootData>> = LazyLock::new(|| Box::leak(Box::new(SyncCell::new(MandyRootData {
     contact: MandyContactData {
         object_id: MANDY_OBJ_ID,
         contact_name_label: HASH_LABEL_MANDY,
@@ -1806,7 +1799,7 @@ static ROOT_DATA: SyncCell<MandyRootData> = SyncCell::new(MandyRootData {
         _pad0: 0,
         icon_tex_id: 0,
         header_raw_text: RAW_NAME_MANDY.as_ptr(),
-        body_raw_text: RAW_PREVIEW_IDLE.as_ptr(),
+        body_raw_text: tr().whatup_preview_idle.as_ptr(),
         has_unread: 1,
         show_app_icon: 0,
         _pad1: [0; 6],
@@ -1834,28 +1827,28 @@ static ROOT_DATA: SyncCell<MandyRootData> = SyncCell::new(MandyRootData {
         MandyBodyData {
             primary_text: TXT_MSG_OPENING,
             _pad: 0,
-            primary_raw_text: RAW_MSG_OPENING.as_ptr(),
+            primary_raw_text: tr().whatup_msg_opening.as_ptr(),
         },
         MandyBodyData {
             primary_text: TXT_MSG_JASON_INVITE,
             _pad: 0,
-            primary_raw_text: RAW_MSG_JASON_INVITE.as_ptr(),
+            primary_raw_text: tr().whatup_resp_invite.as_ptr(),
         },
         MandyBodyData {
             primary_text: TXT_MSG_TYPING_STATUS,
             _pad: 0,
-            primary_raw_text: RAW_MSG_TYPING.as_ptr(),
+            primary_raw_text: tr().whatup_msg_typing.as_ptr(),
         },
         MandyBodyData {
             primary_text: TXT_MSG_MANDY_REPLY,
             _pad: 0,
-            primary_raw_text: RAW_MSG_MANDY_REPLY.as_ptr(),
+            primary_raw_text: tr().whatup_msg_mandy_reply.as_ptr(),
         },
     ],
     resp0: MandyRespData {
         uid: MANDY_RESP_INVITE_UID,
         response_text: TXT_RESP_INVITE,
-        response_raw_text: RAW_RESP_INVITE.as_ptr(),
+        response_raw_text: tr().whatup_resp_invite.as_ptr(),
     },
     story_contacts: init_story_contacts(),
     story_convs: init_story_convs(),
@@ -1873,12 +1866,12 @@ static ROOT_DATA: SyncCell<MandyRootData> = SyncCell::new(MandyRootData {
         _pad0: 0,
         icon_tex_id: TEX_CONTACT_LUCIA_AVATAR,
         header_raw_text: RAW_LUCIA_NAME.as_ptr(),
-        body_raw_text: RAW_LUCIA_PREVIEW.as_ptr(),
+        body_raw_text: tr().whatup_lucia_preview.as_ptr(),
         has_unread: 1,
         show_app_icon: 0,
         _pad1: [0; 6],
     },
-});
+}))));
 
 static CONTACT_BLOB: SyncCell<MandyContactBlob> = SyncCell::new(MandyContactBlob::new());
 static CONV_BLOB: SyncCell<MandyConvBlob> = SyncCell::new(MandyConvBlob::new());
@@ -2593,15 +2586,15 @@ unsafe fn populate_mandy_chatroom(b: usize, creator: usize, container: usize) {
         } else {
             (
                 TXT_MSG_OPENING,
-                RAW_MSG_OPENING.as_ptr(),
+                tr().whatup_msg_opening.as_ptr(),
                 TXT_RESP_INVITE,
-                RAW_RESP_INVITE.as_ptr(),
+                tr().whatup_resp_invite.as_ptr(),
                 TXT_MSG_JASON_INVITE,
-                RAW_MSG_JASON_INVITE.as_ptr(),
+                tr().whatup_resp_invite.as_ptr(),
                 TXT_MSG_MANDY_REPLY,
-                RAW_MSG_MANDY_REPLY.as_ptr(),
+                tr().whatup_msg_mandy_reply.as_ptr(),
                 TXT_RESP_INVITE_AGAIN,
-                RAW_RESP_INVITE_AGAIN.as_ptr(),
+                tr().whatup_resp_invite_again.as_ptr(),
             )
         };
     let mut idx = 0u32;
@@ -3210,17 +3203,27 @@ pub unsafe extern "win64" fn hook_ui_script_event_push(
                 return;
             }
             let now = crate::now_ms();
-            // Snapshot the active escort index BEFORE the 1.5 s typing timer so backing out of
-            // WhatUp! (which clears `ACTIVE_ESCORT_IDX = -1`) still dispatches the texted escort
-            // instead of falling back to Mandy.
-            TYPING_ESCORT_IDX.store(ACTIVE_ESCORT_IDX.load(Ordering::Acquire), Ordering::Release);
+            // Keep the accepted contact independent of the single on-screen typing
+            // indicator. Changing apps before the reply must not replace its owner.
+            let slot = ACTIVE_ESCORT_IDX.load(Ordering::Acquire);
+            let spec = if slot < 0 {
+                crate::bootycall::CompanionSpec::mandy()
+            } else if let Some(info) = active_partner_info(slot) {
+                info.companion_spec
+            } else { return };
+            let Some(player) = local_player_ped().filter(|&p| is_ped_live(p)) else { return };
+            if is_on_mission() { return; }
+            if let Ok(mut queue) = INVITES.lock() {
+                queue.push(now, is_lucia_ped(player), spec);
+            } else { return; }
+            TYPING_ESCORT_IDX.store(slot, Ordering::Release);
             TYPING_DONE_AT_MS.store(now.saturating_add(1500), Ordering::Release);
             CHAT_STATE.store(ChatState::MandyTyping as u8, Ordering::Release);
             // Defer DataModel notifications to main-thread `tick()` so `NotifyPropertyChanged` takes
             // `ui_mgr`'s thread-safe deferred queue (`0x140787ABD`) instead of synchronously calling
             // `ClearUIItems` while the input handler is still on the UI thread stack!
             PENDING_CHAT_REFRESH.store(true, Ordering::Release);
-            tracing::info!("intimacy/phone: Jason sent bootycall text to Mandy -> Mandy typing (1.5s)...");
+            tracing::info!("intimacy/phone: queued invitation to {}", spec.display_name);
         }
     }
 }
@@ -3326,7 +3329,7 @@ pub fn tick() {
             PENDING_CHAT_REFRESH.store(false, Ordering::Release);
             TYPING_ESCORT_IDX.store(-1, Ordering::Release);
             TYPING_DONE_AT_MS.store(0, Ordering::Release);
-            BOOTYCALL_INVITE_PENDING.store(false, Ordering::Release);
+            clear_accepted_invites();
         }
     }
 
@@ -3427,9 +3430,6 @@ pub fn tick() {
                 return;
             }
             if let Some(partner) = partner {
-                if let Ok(mut slot) = PENDING_COMPANION_INVITE.lock() {
-                    *slot = Some(partner.companion_spec);
-                }
                 let near_crib = local_player_ped()
                     .and_then(crate::rva::entity_world_pos)
                     .is_some_and(|p| crate::bootycall::select_spawn_mode_live(p) == crate::bootycall::SpawnMode::WalkUpAtJasonsCrib);
@@ -3455,17 +3455,13 @@ pub fn tick() {
                     partner.companion_spec.rate_usd
                 );
             } else {
-                BOOTYCALL_INVITE_PENDING.store(true, Ordering::Release);
-                if let Ok(mut slot) = PENDING_COMPANION_INVITE.lock() {
-                    *slot = Some(crate::bootycall::CompanionSpec::mandy());
-                }
                 unsafe {
                     let root = &mut *ROOT_DATA.get();
                     root.conv.body_label = TXT_PREVIEW_INVITED;
-                    root.conv.body_raw_text = RAW_PREVIEW_INVITED.as_ptr();
+                    root.conv.body_raw_text = tr().whatup_preview_invited.as_ptr();
                     root.conv.has_unread = u8::from(!MANDY_CHAT_OPEN.load(Ordering::Acquire));
                     root.bodies[2].primary_text = TXT_MSG_MANDY_REPLY;
-                    root.bodies[2].primary_raw_text = RAW_MSG_MANDY_REPLY.as_ptr();
+                    root.bodies[2].primary_raw_text = tr().whatup_msg_mandy_reply.as_ptr();
                 }
                 play_text_alert_sound();
                 sync_chat_header_props(false, true);
@@ -3479,7 +3475,7 @@ pub fn tick() {
                     notify_datamodel_property(&[HASH_ROOT_MANDY, HASH_FIELD_CHAT, HASH_CONVERSATION_VIEW_DATA_LIST]);
                 }
                 tracing::info!(
-                    "intimacy/phone: Mandy replied (Text_Alert played, BOOTYCALL_INVITE_PENDING=true)!"
+                    "intimacy/phone: Mandy replied (Text_Alert played, invite queued)!"
                 );
             }
         }
@@ -3513,6 +3509,22 @@ mod tests {
 
     fn joaat_ci(s: &str) -> u32 {
         joaat_cs(&s.to_ascii_lowercase())
+    }
+
+    #[test]
+    fn quick_app_switch_does_not_replace_a_pending_invitation() {
+        let mut q = PendingInvites::default();
+        let first = crate::fappages::FAPPAGES_ADS[2].to_companion_spec(2);
+        let next = crate::pester::PESTER_PROFILES[3].to_companion_spec(3);
+        q.push(100, false, first);
+        q.push(150, false, next);
+        assert!(q.take_due(1599, false).is_none());
+        assert_eq!(q.take_due(1600, false).unwrap().display_name, first.display_name);
+        assert!(q.take_due(1649, false).is_none());
+        assert_eq!(q.take_due(1650, false).unwrap().display_name, next.display_name);
+        assert!(q.take_due(2000, false).is_none());
+        q.push(2000, false, first);
+        assert!(q.take_due(3500, true).is_none());
     }
 
     #[test]

@@ -1,0 +1,21 @@
+[package]
+name = "visf-installer"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+visf-locales = { path = "../../locales" }
+anyhow = "1"
+eframe = { version = "0.32", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+rfd = "0.16"
+toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }
+tempfile = "3"
+pester-ui-patcher = { path = "../pester-ui-patcher" }
+mandy-areola-patcher = { path = "../mandy-areola-patcher" }
+zip = { version = "2.4", default-features = false }
+sha2 = "0.10"
+percent-encoding = "2"
+
+[profile.release]
+strip = true

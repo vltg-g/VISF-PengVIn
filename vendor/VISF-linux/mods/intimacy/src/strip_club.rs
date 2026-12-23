@@ -35,6 +35,8 @@
 //!      right back to her saved main-floor position & heading, dismisses the customer, and fades back
 //!      in cleanly to the club floor.
 
+use crate::locale::tr;
+use std::sync::LazyLock;
 use std::f32::consts::PI;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -271,9 +273,9 @@ pub(crate) struct PairedLapMove {
     female_dyaw_deg: f32,
 }
 
-const LAP_DANCE_MOVES: &[PairedLapMove] = &[
+static LAP_DANCE_MOVES: LazyLock<[PairedLapMove; 7]> = LazyLock::new(|| [
     PairedLapMove {
-        label: "Front Lap Dance",
+        label: tr().strip_club_front_lap_dance,
         dict: "scripted@non_interactive_events@club@delights@private_dance@dancer_private_dance",
         clip_female: "loop_front_1m_1f_ped_00",
         clip_male: "loop_front_1m_1f_ped_01",
@@ -283,7 +285,7 @@ const LAP_DANCE_MOVES: &[PairedLapMove] = &[
         female_dyaw_deg: 179.3,
     },
     PairedLapMove {
-        label: "Front Tease Flourish",
+        label: tr().strip_club_front_tease_flourish,
         dict: "scripted@non_interactive_events@club@delights@private_dance@dancer_private_dance",
         clip_female: "flourish_front_1_1m_1f_ped_00",
         clip_male: "flourish_front_1_1m_1f_ped_01",
@@ -293,7 +295,7 @@ const LAP_DANCE_MOVES: &[PairedLapMove] = &[
         female_dyaw_deg: 179.3,
     },
     PairedLapMove {
-        label: "Rear Lap Grind",
+        label: tr().strip_club_rear_lap_grind,
         dict: "scripted@non_interactive_events@club@delights@private_dance@dancer_private_dance",
         clip_female: "loop_rear_1m_1f_ped_00",
         clip_male: "loop_rear_1m_1f_ped_01",
@@ -303,7 +305,7 @@ const LAP_DANCE_MOVES: &[PairedLapMove] = &[
         female_dyaw_deg: 4.8,
     },
     PairedLapMove {
-        label: "Rear Twerk Flourish",
+        label: tr().strip_club_rear_twerk_flourish,
         dict: "scripted@non_interactive_events@club@delights@private_dance@dancer_private_dance",
         clip_female: "flourish_rear_1_1m_1f_ped_00",
         clip_male: "flourish_rear_1_1m_1f_ped_01",
@@ -313,7 +315,7 @@ const LAP_DANCE_MOVES: &[PairedLapMove] = &[
         female_dyaw_deg: 4.8,
     },
     PairedLapMove {
-        label: "On-Top Straddle",
+        label: tr().strip_club_on_top_straddle,
         dict: "scripted@non_interactive_events@club@delights@private_dance@dancer_private_dance",
         clip_female: "loop_top_1m_1f_ped_00",
         clip_male: "loop_top_1m_1f_ped_01",
@@ -323,7 +325,7 @@ const LAP_DANCE_MOVES: &[PairedLapMove] = &[
         female_dyaw_deg: -127.7,
     },
     PairedLapMove {
-        label: "On-Top Flourish",
+        label: tr().strip_club_on_top_flourish,
         dict: "scripted@non_interactive_events@club@delights@private_dance@dancer_private_dance",
         clip_female: "flourish_top_1_1m_1f_ped_00",
         clip_male: "flourish_top_1_1m_1f_ped_01",
@@ -333,7 +335,7 @@ const LAP_DANCE_MOVES: &[PairedLapMove] = &[
         female_dyaw_deg: -127.7,
     },
     PairedLapMove {
-        label: "VIP Hands-On Tease",
+        label: tr().strip_club_vip_hands_on_tease,
         dict: "scripted@non_interactive_events@club@vip@hangout@handsy",
         clip_female: "handsy_sitting_loop_ped_00",
         clip_male: "handsy_sitting_loop_ped_01",
@@ -342,7 +344,7 @@ const LAP_DANCE_MOVES: &[PairedLapMove] = &[
         female_dz: -0.035,
         female_dyaw_deg: 92.9,
     },
-];
+]);
 
 /// Verified Jack of Hearts standing patron "Make It Rain" & cheering clips (`anim.rpf`).
 #[derive(Clone, Copy)]
@@ -1325,23 +1327,21 @@ pub fn start_apartment_lap_dance(
     set_owns_prompts(true);
     set_desired_prompts(
         &mut st,
-        Some("Next Lap Move"),
-        Some("VIP Happy Ending / Strip"),
+        Some(tr().strip_club_next_lap_move),
+        Some(tr().strip_club_vip_happy_ending_strip),
         Some(if already_paid_base {
-            "Finish Dance"
+            tr().strip_club_finish_dance
         } else {
-            "Finish Dance (Collect Cash)"
+            tr().strip_club_finish_dance_collect_cash
         }),
     );
     set_desired_objective(
         &mut st,
-        Some("Give your ~COLOR_MISSION_SIDE~client~s~ a private lap dance — or press [X/G] to upsell a ~COLOR_MONEY~VIP Happy Ending~s~."),
+        Some(tr().strip_club_lap_objective),
     );
     undress::request_toast(
-        "PRIVATE LAP DANCE",
-        &format!(
-            "Dancing for {client_name}! [Y/E] Next Move | [X/G] VIP Happy Ending (+$250) / Strip | [B] Finish | RB+Sticks: Move"
-        ),
+        tr().strip_club_private_lap_dance,
+        &tr().strip_club_lap_controls(client_name),
         4.5,
     );
     HAS_SCRIPT_WORK.store(true, Ordering::Release);
@@ -1872,11 +1872,8 @@ fn clock_out_inner(st: &mut StripClubState, player: Option<usize>, reason: &str,
         let total = st.shift_tips_usd + st.shift_dances_usd;
         if show_summary {
             undress::request_toast(
-                "SHIFT COMPLETE",
-                &format!(
-                    "Clocked out! Earned ${total} (${} tips, {} dances, {} VIP)",
-                    st.shift_tips_usd, st.shift_dances_count, st.shift_vip_count
-                ),
+                tr().strip_club_shift_complete,
+                &tr().strip_club_shift_summary(total, st.shift_tips_usd, st.shift_dances_count, st.shift_vip_count),
                 4.5,
             );
         }
@@ -1995,7 +1992,7 @@ pub fn on_scene_stopped(user_exit: bool) {
         let rate = venue.vip_happy_ending_usd;
         st.shift_dances_usd = st.shift_dances_usd.saturating_add(rate);
         st.shift_vip_count = st.shift_vip_count.saturating_add(1);
-        queue_payout(&mut st, rate, "VIP PAYOUT", false);
+        queue_payout(&mut st, rate, tr().strip_club_vip_payout, false);
         tracing::info!(
             "intimacy[club]: VIP Happy Ending finished (user_exit={user_exit}, elapsed={elapsed_ms}ms) -> crediting +${rate} real Wallet cash"
         );
@@ -2013,14 +2010,14 @@ pub fn on_scene_stopped(user_exit: bool) {
         st.client_agreed_vip_upfront = false;
         set_desired_objective(
             &mut st,
-            Some("You're in the ~COLOR_MISSION_SIDE~private VIP booth~s~. Press [Y/E] to ~COLOR_MISSION_SIDE~leave the booth~s~ and return to the club floor."),
+            Some(tr().strip_club_leave_objective),
         );
     } else {
         release_client_inner(&mut st, true, now);
         st.phase = ClubPhase::OnShiftFloor;
         set_desired_objective(
             &mut st,
-            Some("Work the ~COLOR_MISSION_SIDE~stage pole~s~ for tips or invite a patron to a ~COLOR_MISSION_SIDE~private dance~s~."),
+            Some(tr().strip_club_work_objective),
         );
     }
     HAS_SCRIPT_WORK.store(true, Ordering::Release);
@@ -2140,13 +2137,11 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                             .map_or("The Jack of Hearts", |v| v.name);
                         set_desired_objective(
                             &mut st,
-                            Some("Jump onto the ~COLOR_MISSION_SIDE~stage~s~ to work the pole for tips, or invite a patron to a ~COLOR_MISSION_SIDE~private dance~s~."),
+                            Some(tr().strip_club_stage_objective),
                         );
                         undress::request_toast(
-                            "SHIFT STARTED",
-                            &format!(
-                                "Clocked in at {vname}! Jump up on stage to work the poles, or approach a guy for a private dance."
-                            ),
+                            tr().strip_club_shift_started,
+                            &tr().strip_club_shift_intro(vname),
                             4.5,
                         );
                         HAS_SCRIPT_WORK.store(true, Ordering::Release);
@@ -2264,8 +2259,8 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                                     VIP_BOOTH_SCAN_RADIUS_M
                                 );
                                 undress::request_toast(
-                                    "VIP BOOTH",
-                                    "No private VIP booth seat found nearby right now.",
+                                    tr().strip_club_vip_booth,
+                                    tr().strip_club_no_booth,
                                     3.5,
                                 );
                                 release_client_inner(&mut st, false, now);
@@ -2334,7 +2329,7 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                                     LAP_DANCING_FAST.store(false, Ordering::Release);
                                     set_desired_objective(
                                         &mut st,
-                                        Some("You're in the ~COLOR_MISSION_SIDE~private VIP booth~s~. Press [Y/E] to ~COLOR_MISSION_SIDE~leave the booth~s~ and return to the club floor."),
+                                        Some(tr().strip_club_leave_objective),
                                     );
                                 } else {
                                     release_client_inner(&mut st, false, now);
@@ -2356,11 +2351,11 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                         match st.lap_strip {
                             LapStripStage::TopOff => {
                                 undress::request_strip(player, StripLevel::Top, true);
-                                undress::request_toast("VIP TEASE", "Top removed!", 2.5);
+                                undress::request_toast(tr().strip_club_vip_tease, tr().strip_club_top_removed, 2.5);
                             }
                             LapStripStage::FullNude => {
                                 undress::request_strip(player, StripLevel::Full, true);
-                                undress::request_toast("VIP TEASE", "Fully nude!", 2.5);
+                                undress::request_toast(tr().strip_club_vip_tease, tr().strip_club_fully_nude, 2.5);
                             }
                             LapStripStage::ShiftOutfit => {
                                 undress::request_restore_ped(player);
@@ -2368,8 +2363,8 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                                     st.pending_reapply_shift_outfit_at_ms = now.saturating_add(500);
                                 }
                                 undress::request_toast(
-                                    "VIP TEASE",
-                                    if st.apt_lap_mode { "Outfit restored" } else { "Stage outfit restored" },
+                                    tr().strip_club_vip_tease,
+                                    if st.apt_lap_mode { tr().escort_outfit_restored } else { tr().escort_stage_outfit_restored },
                                     2.5,
                                 );
                             }
@@ -2553,7 +2548,7 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                                 .saturating_add(8)
                                 .min(75);
                             queue_stage_make_it_rain_burst(&mut st, dance_pos, floor_z);
-                            let tip_title = if is_floor { "DANCE TIP" } else { "POLE TIP" };
+                            let tip_title = if is_floor { tr().strip_club_dance_tip } else { tr().strip_club_pole_tip };
                             deferred_client_credit = Some((tip, tip_title, true, false, false));
                         }
                         HAS_SCRIPT_WORK.store(true, Ordering::Release);
@@ -2571,9 +2566,9 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                     let danced_ms = now.saturating_sub(ap.started_ms);
                     if danced_ms >= 8_000 && !ap.paid_base {
                         let title = if ap.is_floor_dance {
-                            "PRIVATE DANCE PAYOUT"
+                            tr().strip_club_private_dance_payout
                         } else {
-                            "POLE SHOW PAYOUT"
+                            tr().strip_club_pole_show_payout
                         };
                         deferred_client_credit = Some((ap.rate_usd, title, false, true, false));
                         tracing::info!(
@@ -2703,7 +2698,7 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                 st.next_tip_ms = now.saturating_add(5_000);
                 set_desired_objective(
                     &mut st,
-                    Some("Perform on the ~COLOR_MISSION_SIDE~stage pole~s~ to hype the crowd and earn ~COLOR_MONEY~cash tips~s~."),
+                    Some(tr().strip_club_pole_objective),
                 );
                 HAS_SCRIPT_WORK.store(true, Ordering::Release);
                 tracing::info!(
@@ -2829,7 +2824,7 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                     let tip = compute_stage_tip_usd(st.stage_hype, watching, outfit_stage);
                     st.shift_tips_usd = st.shift_tips_usd.saturating_add(tip);
                     queue_stage_make_it_rain_burst(&mut st, pole_pos, floor_z);
-                    queue_payout(&mut st, tip, "STAGE TIP", true);
+                    queue_payout(&mut st, tip, tr().strip_club_stage_tip, true);
                 }
             }
             if !st.crowd.is_empty() || !st.ptfx_loaded {
@@ -2843,7 +2838,7 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
             release_crowd_inner(&mut st);
             set_desired_objective(
                 &mut st,
-                Some("Work the ~COLOR_MISSION_SIDE~stage pole~s~ for tips or invite a patron to a ~COLOR_MISSION_SIDE~private dance~s~."),
+                Some(tr().strip_club_work_objective),
             );
         }
     }
@@ -2875,13 +2870,13 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                     st.phase = ClubPhase::ClockInModal;
                     crate::native_ui::open_club_clockin_modal(venue.name);
                 }
-                set_desired_prompts(&mut st, Some("Dance on Pole"), Some("Clock In (Strip Club)"), None);
+                set_desired_prompts(&mut st, Some(tr().escort_dance_on_pole), Some(tr().strip_club_clock_in_strip_club), None);
             } else {
                 if p_primary {
                     st.phase = ClubPhase::ClockInModal;
                     crate::native_ui::open_club_clockin_modal(venue.name);
                 }
-                set_desired_prompts(&mut st, Some("Clock In at Jack of Hearts"), None, None);
+                set_desired_prompts(&mut st, Some(tr().strip_club_clock_in_at_jack_of_hearts), None, None);
             }
         }
         ClubPhase::ClockInModal
@@ -2913,7 +2908,7 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                     let _ = crate::escort::request_start_nearby_pole_dance();
                     return;
                 }
-                set_desired_prompts(&mut st, Some("Perform on Stage Pole"), None, Some("Clock Out"));
+                set_desired_prompts(&mut st, Some(tr().strip_club_perform_on_stage_pole), None, Some(tr().strip_club_clock_out));
             } else if let Some((patron_ped, _, _)) = st.nearby_patron {
                 if p_primary {
                     st.client_ped = patron_ped;
@@ -2923,9 +2918,9 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                         venue.vip_happy_ending_usd,
                     );
                 }
-                set_desired_prompts(&mut st, Some("Offer Private Dance"), None, Some("Clock Out"));
+                set_desired_prompts(&mut st, Some(tr().strip_club_offer_private_dance), None, Some(tr().strip_club_clock_out));
             } else {
-                set_desired_prompts(&mut st, None, None, Some("Clock Out"));
+                set_desired_prompts(&mut st, None, None, Some(tr().strip_club_clock_out));
             }
         }
         ClubPhase::InVipBoothIdle => {
@@ -2947,7 +2942,7 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                     st.phase = ClubPhase::OnShiftFloor;
                     set_desired_objective(
                         &mut st,
-                        Some("Work the ~COLOR_MISSION_SIDE~stage pole~s~ for tips or invite a patron to a ~COLOR_MISSION_SIDE~private dance~s~."),
+                        Some(tr().strip_club_work_objective),
                     );
                 }
                 return;
@@ -2967,9 +2962,9 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
             }
             set_desired_prompts(
                 &mut st,
-                Some("Leave Private Booth"),
-                can_repeat.then_some("Another Private Dance"),
-                Some("Clock Out"),
+                Some(tr().strip_club_leave_private_booth),
+                can_repeat.then_some(tr().strip_club_another_private_dance),
+                Some(tr().strip_club_clock_out),
             );
         }
         ClubPhase::LapDancing => {
@@ -2993,14 +2988,14 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                     st.phase = ClubPhase::InVipBoothIdle;
                     set_desired_objective(
                         &mut st,
-                        Some("You're in the ~COLOR_MISSION_SIDE~private VIP booth~s~. Press [Y/E] to ~COLOR_MISSION_SIDE~leave the booth~s~ and return to the club floor."),
+                        Some(tr().strip_club_leave_objective),
                     );
                 } else {
                     release_client_inner(&mut st, false, now);
                     st.phase = ClubPhase::OnShiftFloor;
                     set_desired_objective(
                         &mut st,
-                        Some("Work the ~COLOR_MISSION_SIDE~stage pole~s~ for tips or invite a patron to a ~COLOR_MISSION_SIDE~private dance~s~."),
+                        Some(tr().strip_club_work_objective),
                     );
                 }
                 return;
@@ -3027,13 +3022,13 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                 // Open native VIP Upsell / Strip modal!
                 st.phase = ClubPhase::UpsellModal;
                 let strip_lbl = match st.lap_strip {
-                    LapStripStage::ShiftOutfit => "Strip Top (Topless)",
-                    LapStripStage::TopOff => "Strip Completely Nude",
+                    LapStripStage::ShiftOutfit => tr().strip_club_strip_top_topless,
+                    LapStripStage::TopOff => tr().strip_club_strip_completely_nude,
                     LapStripStage::FullNude => {
                         if st.apt_lap_mode {
-                            "Restore Outfit"
+                            tr().strip_club_restore_outfit
                         } else {
-                            "Restore Stage Outfit"
+                            tr().strip_club_restore_stage_outfit
                         }
                     }
                 };
@@ -3070,7 +3065,7 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                     if elapsed >= 2_000 && !already_paid {
                         crate::bootycall::credit_paying_client_cash(
                             rate,
-                            "LAP DANCE PAYOUT",
+                            tr().strip_club_lap_dance_payout,
                             false,
                             true,
                             false,
@@ -3091,20 +3086,20 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
                     let rate = venue.lap_dance_usd;
                     st.shift_dances_usd = st.shift_dances_usd.saturating_add(rate);
                     st.shift_dances_count = st.shift_dances_count.saturating_add(1);
-                    queue_payout(&mut st, rate, "LAP DANCE PAYOUT", false);
+                    queue_payout(&mut st, rate, tr().strip_club_lap_dance_payout, false);
                 }
                 if st.pre_booth_return.is_some() {
                     st.phase = ClubPhase::InVipBoothIdle;
                     set_desired_objective(
                         &mut st,
-                        Some("You're in the ~COLOR_MISSION_SIDE~private VIP booth~s~. Press [Y/E] to ~COLOR_MISSION_SIDE~leave the booth~s~ and return to the club floor."),
+                        Some(tr().strip_club_leave_objective),
                     );
                 } else {
                     release_client_inner(&mut st, true, now);
                     st.phase = ClubPhase::OnShiftFloor;
                     set_desired_objective(
                         &mut st,
-                        Some("Work the ~COLOR_MISSION_SIDE~stage pole~s~ for tips or invite a patron to a ~COLOR_MISSION_SIDE~private dance~s~."),
+                        Some(tr().strip_club_work_objective),
                     );
                 }
                 return;
@@ -3112,17 +3107,17 @@ pub fn tick_frame(game_foreground: bool, game_paused: bool, scene_active: bool) 
 
             let cancel_lbl = if st.apt_lap_mode {
                 if st.apt_lap_already_paid_base {
-                    "Finish Dance"
+                    tr().strip_club_finish_dance
                 } else {
-                    "Finish Dance (Collect Cash)"
+                    tr().strip_club_finish_dance_collect_cash
                 }
             } else {
-                "Finish Dance (+$150)"
+                tr().strip_club_finish_dance_150
             };
             set_desired_prompts(
                 &mut st,
-                Some("Next Lap Move"),
-                Some("VIP Happy Ending / Strip"),
+                Some(tr().strip_club_next_lap_move),
+                Some(tr().strip_club_vip_happy_ending_strip),
                 Some(cancel_lbl),
             );
         }
@@ -3380,11 +3375,11 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
                         LAP_DANCING_FAST.store(true, Ordering::Release);
                         set_desired_objective(
                             &mut st,
-                            Some("Enjoy the ~COLOR_MISSION_SIDE~private lap dance~s~ — or press [X/G] to offer a ~COLOR_MONEY~VIP Happy Ending~s~."),
+                            Some(tr().strip_club_vip_objective),
                         );
                         undress::request_toast(
-                            "PRIVATE VIP BOOTH",
-                            "[Y/E] Next Move  |  [X/G] VIP Happy Ending (+$250)  |  [B] Finish  |  RB+Sticks: Move",
+                            tr().strip_club_private_vip_booth,
+                            tr().strip_club_vip_controls,
                             4.5,
                         );
                     }
@@ -3438,11 +3433,11 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
                     st.phase = ClubPhase::OnShiftFloor;
                     set_desired_objective(
                         &mut st,
-                        Some("Work the ~COLOR_MISSION_SIDE~stage pole~s~ for tips or invite a patron to a ~COLOR_MISSION_SIDE~private dance~s~."),
+                        Some(tr().strip_club_work_objective),
                     );
                     undress::request_toast(
-                        "BACK ON THE FLOOR",
-                        "Returned to the main club floor.",
+                        tr().strip_club_back_on_the_floor,
+                        tr().strip_club_return_notice,
                         3.0,
                     );
                     tracing::info!("intimacy[club]: booth exit fade-in started ({BOOTH_FADE_IN_MS}ms) -> OnShiftFloor");
@@ -3818,7 +3813,7 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
                         if ok_f.is_some() && ok_m.is_some() {
                             req.dispatched = true;
                             st.lap_active_anim = Some((req.dict_hash, req.clip_f_hash, req.clip_m_hash));
-                            undress::request_toast("LAP DANCE", req.label, 2.5);
+                            undress::request_toast(tr().strip_club_lap_dance, req.label, 2.5);
                             tracing::info!(
                                 "intimacy[club]: playing paired 1m_1f clip '{}' ({})",
                                 req.label,
@@ -3924,12 +3919,9 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
                 r.after_immediate.total.max(r.before.total + payout.amount_usd as i64)
             };
             let body = if payout.is_tip {
-                format!(
-                    "+${} tip from the crowd! (Shift Tips: ${} | Cash: ${display_bal})",
-                    payout.amount_usd, st.shift_tips_usd
-                )
+                tr().strip_club_crowd_tip(payout.amount_usd, st.shift_tips_usd, display_bal)
             } else {
-                format!("Earned +${} (Cash: ${display_bal})", payout.amount_usd)
+                tr().strip_club_payment(payout.amount_usd, display_bal)
             };
             undress::request_toast(payout.toast_title, &body, 3.8);
         } else {
@@ -4072,7 +4064,7 @@ mod tests {
     #[test]
     fn paired_lap_dance_and_crowd_clip_catalogs_are_complete_and_distinct() {
         assert_eq!(LAP_DANCE_MOVES.len(), 7);
-        for mv in LAP_DANCE_MOVES {
+        for mv in LAP_DANCE_MOVES.iter() {
             assert!(!mv.dict.is_empty());
             assert!(mv.clip_female.ends_with("ped_00"));
             assert!(mv.clip_male.ends_with("ped_01"));
@@ -4320,7 +4312,7 @@ mod tests {
         // Rotation invariance: for any booth yaw, distance between male & female stays exact!
         for deg in [0.0f32, 42.0, -118.0, 179.0] {
             let yaw = deg.to_radians();
-            for mv in LAP_DANCE_MOVES {
+            for mv in LAP_DANCE_MOVES.iter() {
                 let (fp, fy) = compute_lap_female_transform(male_pos, yaw, mv);
                 let expected_d2 = (mv.female_right * mv.female_right + mv.female_fwd * mv.female_fwd).sqrt();
                 assert!((fp.dist_2d(male_pos) - expected_d2).abs() < 1e-4, "mv={} deg={deg}", mv.label);

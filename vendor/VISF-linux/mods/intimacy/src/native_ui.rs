@@ -9,6 +9,7 @@
 //! - Button events observed cleanly via `UIEventBus::Dispatch` (`0x14224CD60`, channel `0` =
 //!   `UI_EVENT_CHANNEL_FEED`, `FeedAccept` / `FeedOption` / `FeedBack`).
 
+use crate::locale::tr;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicUsize, Ordering};
 
 use crate::rva::{is_valid_ptr, rd};
@@ -103,6 +104,15 @@ const MODAL_KIND_LUCIA_LISTING: u8 = 7;
 const MODAL_KIND_INCALL_COUCH: u8 = 8;
 const MODAL_KIND_INCALL_STANDING: u8 = 9;
 
+const MODAL_KIND_GUESTS: u8 = 10;
+const TXT_GUESTS: u32 = 0xBEBE_5050;
+const TXT_GUEST_BODY: u32 = 0xBEBE_5051;
+const TXT_PAIR: u32 = 0xBEBE_5052;
+const TXT_TRIO: u32 = 0xBEBE_5053;
+const TXT_CANCEL: u32 = 0xBEBE_5054;
+
+static PAIR_GUEST: std::sync::Mutex<Option<crate::bootycall::GuestSelection>> = std::sync::Mutex::new(None);
+
 static MODAL_HANDLE: AtomicU32 = AtomicU32::new(0);
 static MODAL_PENDING_OPEN: AtomicBool = AtomicBool::new(false);
 static MODAL_FROM_MISSION: AtomicBool = AtomicBool::new(false);
@@ -111,74 +121,78 @@ static PENDING_CHOICE: AtomicU8 = AtomicU8::new(CHOICE_NONE);
 
 /// Registers all native text labels for the Mandy kitchen choice modal via `bbc-mods`'s text lookup hook.
 pub fn register_labels() {
-    bbc_mods::pause_entries::set_label(TXT_KITCHEN_TITLE, Some(c"MANDY"));
+    bbc_mods::pause_entries::set_label(TXT_GUESTS, Some(tr().menu_guests));
+    bbc_mods::pause_entries::set_label(TXT_PAIR, Some(tr().menu_pair));
+    bbc_mods::pause_entries::set_label(TXT_TRIO, Some(tr().menu_trio));
+    bbc_mods::pause_entries::set_label(TXT_CANCEL, Some(tr().menu_cancel));
+    bbc_mods::pause_entries::set_label(TXT_KITCHEN_TITLE, Some(tr().menu_kitchen_title));
     bbc_mods::pause_entries::set_label(
         TXT_KITCHEN_BODY,
-        Some(c"Mandy otwiera pudełko cygar w kuchni i przysuwa się do ciebie. Jak chcesz spędzić z nią czas?"),
+        Some(tr().menu_kitchen_body),
     );
     bbc_mods::pause_entries::set_label(
         TXT_CRIB_BODY,
-        Some(c"Mandy przysuwa się do ciebie. Jak chcesz spędzić z nią czas?"),
+        Some(tr().menu_crib_body),
     );
-    bbc_mods::pause_entries::set_label(TXT_CHOICE_BIKINI, Some(c"Seks (w bikini)"));
-    bbc_mods::pause_entries::set_label(TXT_CHOICE_KEEP_OUTFIT, Some(c"Seks (w ubraniu)"));
-    bbc_mods::pause_entries::set_label(TXT_CHOICE_KEEP_OUTFITS_MALE, Some(c"Seks (w ubraniach)"));
-    bbc_mods::pause_entries::set_label(TXT_CHOICE_NUDE, Some(c"Seks (nago)"));
-    bbc_mods::pause_entries::set_label(TXT_CHOICE_DECLINE, Some(c"Nie teraz"));
-    bbc_mods::pause_entries::set_label(TXT_ESCORT_TITLE, Some(c"FAPPAGES"));
+    bbc_mods::pause_entries::set_label(TXT_CHOICE_BIKINI, Some(tr().menu_choice_bikini));
+    bbc_mods::pause_entries::set_label(TXT_CHOICE_KEEP_OUTFIT, Some(tr().menu_choice_keep_outfit));
+    bbc_mods::pause_entries::set_label(TXT_CHOICE_KEEP_OUTFITS_MALE, Some(tr().menu_choice_keep_outfits_male));
+    bbc_mods::pause_entries::set_label(TXT_CHOICE_NUDE, Some(tr().menu_choice_nude));
+    bbc_mods::pause_entries::set_label(TXT_CHOICE_DECLINE, Some(tr().menu_choice_decline));
+    bbc_mods::pause_entries::set_label(TXT_ESCORT_TITLE, Some(tr().menu_escort_title));
     bbc_mods::pause_entries::set_label(
         TXT_ESCORT_BODY,
-        Some(c"Przysuwa się do ciebie. Jak chcesz spędzić z nią czas?"),
+        Some(tr().menu_escort_body),
     );
-    bbc_mods::pause_entries::set_label(TXT_STREET_TITLE, Some(c"KLIENT Z ULICY"));
+    bbc_mods::pause_entries::set_label(TXT_STREET_TITLE, Some(tr().menu_street_title));
     bbc_mods::pause_entries::set_label(
         TXT_STREET_BODY,
-        Some(c"Kierowca opuszcza szybę i pyta o ofertę. Podaj cenę:"),
+        Some(tr().menu_street_body),
     );
-    bbc_mods::pause_entries::set_label(TXT_STREET_KEEP_OUTFIT, Some(c"W aucie (w ubraniu) - $200"));
-    bbc_mods::pause_entries::set_label(TXT_STREET_NAKED, Some(c"W aucie (nago) - $350"));
-    bbc_mods::pause_entries::set_label(TXT_STREET_DECLINE, Some(c"Odpraw go"));
-    bbc_mods::pause_entries::set_label(TXT_FLIRT_TITLE, Some(c"FLIRT"));
-    bbc_mods::pause_entries::set_label(TXT_FLIRT_BODY, Some(c"She catches your eye. How do you play it?"));
-    bbc_mods::pause_entries::set_label(TXT_FLIRT_SMOOTH, Some(c"Smooth Flirt (Safer)"));
-    bbc_mods::pause_entries::set_label(TXT_FLIRT_BOLD, Some(c"Bold Invite Home (Riskier)"));
-    bbc_mods::pause_entries::set_label(TXT_FLIRT_BACK, Some(c"Walk Away"));
-    bbc_mods::pause_entries::set_label(TXT_CLUB_CLOCKIN_TITLE, Some(c"THE JACK OF HEARTS"));
+    bbc_mods::pause_entries::set_label(TXT_STREET_KEEP_OUTFIT, Some(tr().menu_street_keep_outfit));
+    bbc_mods::pause_entries::set_label(TXT_STREET_NAKED, Some(tr().menu_street_naked));
+    bbc_mods::pause_entries::set_label(TXT_STREET_DECLINE, Some(tr().menu_street_decline));
+    bbc_mods::pause_entries::set_label(TXT_FLIRT_TITLE, Some(tr().menu_flirt_title));
+    bbc_mods::pause_entries::set_label(TXT_FLIRT_BODY, Some(tr().menu_flirt_body));
+    bbc_mods::pause_entries::set_label(TXT_FLIRT_SMOOTH, Some(tr().menu_flirt_smooth));
+    bbc_mods::pause_entries::set_label(TXT_FLIRT_BOLD, Some(tr().menu_flirt_bold));
+    bbc_mods::pause_entries::set_label(TXT_FLIRT_BACK, Some(tr().menu_flirt_back));
+    bbc_mods::pause_entries::set_label(TXT_CLUB_CLOCKIN_TITLE, Some(tr().menu_club_clockin_title));
     bbc_mods::pause_entries::set_label(
         TXT_CLUB_CLOCKIN_BODY,
-        Some(c"Ready to clock in for your stripper shift? Choose your stage outfit:"),
+        Some(tr().menu_club_clockin_body),
     );
-    bbc_mods::pause_entries::set_label(TXT_CLUB_CLOCKIN_LINGERIE, Some(c"Clock In (Stage Lingerie)"));
-    bbc_mods::pause_entries::set_label(TXT_CLUB_CLOCKIN_KEEP, Some(c"Clock In (Keep Current Outfit)"));
-    bbc_mods::pause_entries::set_label(TXT_CLUB_CLOCKIN_CANCEL, Some(c"Nie teraz"));
-    bbc_mods::pause_entries::set_label(TXT_CLUB_OFFER_TITLE, Some(c"PRIVATE DANCE"));
+    bbc_mods::pause_entries::set_label(TXT_CLUB_CLOCKIN_LINGERIE, Some(tr().menu_club_clockin_lingerie));
+    bbc_mods::pause_entries::set_label(TXT_CLUB_CLOCKIN_KEEP, Some(tr().menu_club_clockin_keep));
+    bbc_mods::pause_entries::set_label(TXT_CLUB_CLOCKIN_CANCEL, Some(tr().menu_choice_decline));
+    bbc_mods::pause_entries::set_label(TXT_CLUB_OFFER_TITLE, Some(tr().menu_club_offer_title));
     bbc_mods::pause_entries::set_label(
         TXT_CLUB_OFFER_BODY,
-        Some(c"Invite this patron to a VIP booth? Set your offer:"),
+        Some(tr().menu_club_offer_body),
     );
-    bbc_mods::pause_entries::set_label(TXT_CLUB_OFFER_LAP, Some(c"Standard Lap Dance - $150"));
-    bbc_mods::pause_entries::set_label(TXT_CLUB_OFFER_VIP, Some(c"VIP Happy Ending - $400"));
-    bbc_mods::pause_entries::set_label(TXT_CLUB_OFFER_CANCEL, Some(c"Never Mind"));
-    bbc_mods::pause_entries::set_label(TXT_CLUB_UPSELL_TITLE, Some(c"VIP BOOTH"));
+    bbc_mods::pause_entries::set_label(TXT_CLUB_OFFER_LAP, Some(tr().menu_club_offer_lap));
+    bbc_mods::pause_entries::set_label(TXT_CLUB_OFFER_VIP, Some(tr().menu_club_offer_vip));
+    bbc_mods::pause_entries::set_label(TXT_CLUB_OFFER_CANCEL, Some(tr().menu_club_offer_cancel));
+    bbc_mods::pause_entries::set_label(TXT_CLUB_UPSELL_TITLE, Some(tr().menu_club_upsell_title));
     bbc_mods::pause_entries::set_label(
         TXT_CLUB_UPSELL_BODY,
-        Some(c"He's hooked on your dance. Take it further right here in the VIP booth?"),
+        Some(tr().menu_club_upsell_body),
     );
-    bbc_mods::pause_entries::set_label(TXT_CLUB_UPSELL_HAPPY, Some(c"Offer Happy Ending (+$250)"));
-    bbc_mods::pause_entries::set_label(TXT_CLUB_UPSELL_STRIP, Some(c"Strip / Tease Layer"));
-    bbc_mods::pause_entries::set_label(TXT_CLUB_UPSELL_CANCEL, Some(c"Keep Dancing"));
-    bbc_mods::pause_entries::set_label(TXT_LUCIA_LISTING_TITLE, Some(c"FAPPAGES — MOJE OGŁOSZENIE"));
+    bbc_mods::pause_entries::set_label(TXT_CLUB_UPSELL_HAPPY, Some(tr().menu_club_upsell_happy));
+    bbc_mods::pause_entries::set_label(TXT_CLUB_UPSELL_STRIP, Some(tr().menu_club_upsell_strip));
+    bbc_mods::pause_entries::set_label(TXT_CLUB_UPSELL_CANCEL, Some(tr().menu_club_upsell_cancel));
+    bbc_mods::pause_entries::set_label(TXT_LUCIA_LISTING_TITLE, Some(tr().menu_lucia_listing_title));
     bbc_mods::pause_entries::set_label(
         TXT_LUCIA_LISTING_BODY,
-        Some(c"Zarządzaj ogłoszeniem Lucii na Fappages. Klienci napiszą do ciebie w sprawie prywatnych pokazów na rurze, tańca na kolanach i pełnych sesji VIP w mieszkaniu."),
+        Some(tr().menu_lucia_listing_body),
     );
-    bbc_mods::pause_entries::set_label(TXT_LUCIA_LISTING_STD, Some(c"Włącz — stawki standardowe ($250-$450)"));
-    bbc_mods::pause_entries::set_label(TXT_LUCIA_LISTING_VIP, Some(c"Włącz — stawki VIP ($400-$750)"));
-    bbc_mods::pause_entries::set_label(TXT_LUCIA_LISTING_PAUSE, Some(c"Wstrzymaj ogłoszenie (offline)"));
-    bbc_mods::pause_entries::set_label(TXT_INCALL_COUCH_TITLE, Some(c"APARTMENT CLIENT"));
-    bbc_mods::pause_entries::set_label(TXT_INCALL_COUCH_CANCEL, Some(c"Nie teraz"));
-    bbc_mods::pause_entries::set_label(TXT_INCALL_STAND_TITLE, Some(c"APARTMENT CLIENT"));
-    bbc_mods::pause_entries::set_label(TXT_INCALL_STAND_CANCEL, Some(c"Nie teraz"));
+    bbc_mods::pause_entries::set_label(TXT_LUCIA_LISTING_STD, Some(tr().menu_lucia_listing_std));
+    bbc_mods::pause_entries::set_label(TXT_LUCIA_LISTING_VIP, Some(tr().menu_lucia_listing_vip));
+    bbc_mods::pause_entries::set_label(TXT_LUCIA_LISTING_PAUSE, Some(tr().menu_lucia_listing_pause));
+    bbc_mods::pause_entries::set_label(TXT_INCALL_COUCH_TITLE, Some(tr().menu_incall_couch_title));
+    bbc_mods::pause_entries::set_label(TXT_INCALL_COUCH_CANCEL, Some(tr().menu_choice_decline));
+    bbc_mods::pause_entries::set_label(TXT_INCALL_STAND_TITLE, Some(tr().menu_incall_couch_title));
+    bbc_mods::pause_entries::set_label(TXT_INCALL_STAND_CANCEL, Some(tr().menu_choice_decline));
 }
 
 /// Maps a `UI_EVENT_CHANNEL_FEED` hash payload to a `KitchenChoice`.
@@ -197,7 +211,27 @@ pub fn is_modal_open() -> bool {
     MODAL_HANDLE.load(Ordering::Acquire) != 0 || MODAL_PENDING_OPEN.load(Ordering::Acquire)
 }
 
-/// Queues opening the game's native Modal Choice Dialog on the next script-thread pump.
+pub fn has_unconsumed_choice() -> bool {
+    PENDING_CHOICE.load(Ordering::Acquire) != CHOICE_NONE
+}
+
+pub fn open_guest_choice(first: &'static str, second: &'static str) -> bool {
+    if is_modal_open() || has_unconsumed_choice() { return false; }
+    let body = tr().menu_guest_choice(first, second);
+    bbc_mods::pause_entries::set_dynamic_label(TXT_GUEST_BODY, Some(&body));
+    PENDING_CHOICE.store(CHOICE_NONE, Ordering::Release);
+    MODAL_FROM_MISSION.store(false, Ordering::Release);
+    MODAL_KIND.store(MODAL_KIND_GUESTS, Ordering::Release);
+    MODAL_PENDING_OPEN.store(true, Ordering::Release);
+    crate::undress::request_open_modal(TXT_GUESTS, TXT_GUEST_BODY, TXT_PAIR, TXT_TRIO, TXT_CANCEL);
+    true
+}
+
+pub fn take_guest_choice() -> Option<KitchenChoice> {
+    take_choice_for_kind(MODAL_KIND_GUESTS)
+}
+
+/// Queues the existing kitchen/mission choices.
 pub fn open_kitchen_choice_modal(from_mission: bool) {
     if is_modal_open() {
         return;
@@ -218,20 +252,21 @@ pub fn open_kitchen_choice_modal(from_mission: bool) {
 
 /// Queues opening the game's native Modal Choice Dialog for any companion safehouse hangout (`from_mission = false`).
 pub fn open_companion_crib_choice_modal(display_name: &str, is_mandy: bool, is_male_partner: bool) {
+    open_companion_choice(display_name, is_mandy, is_male_partner, None);
+}
+
+pub fn open_companion_choice(display_name: &str, is_mandy: bool, is_male_partner: bool, pair: Option<crate::bootycall::GuestSelection>) {
+    if is_modal_open() { return; }
+    if let Ok(mut selected) = PAIR_GUEST.lock() { *selected = pair; }
     if is_mandy {
         open_crib_choice_modal();
-        return;
-    }
-    if is_modal_open() {
         return;
     }
     if let Ok(title) = std::ffi::CString::new(display_name.to_uppercase()) {
         bbc_mods::pause_entries::set_label(TXT_ESCORT_TITLE, Some(Box::leak(title.into_boxed_c_str())));
     }
-    let pronoun = if is_male_partner { "nim" } else { "nią" };
-    if let Ok(body) = std::ffi::CString::new(format!(
-        "{display_name} przysuwa się do ciebie. Jak chcesz spędzić z {pronoun} czas?"
-    )) {
+    let pronoun = if is_male_partner { tr().native_ui_him } else { tr().native_ui_her };
+    if let Ok(body) = std::ffi::CString::new(tr().menu_partner_choice(display_name, pronoun)) {
         bbc_mods::pause_entries::set_label(TXT_ESCORT_BODY, Some(Box::leak(body.into_boxed_c_str())));
     }
     let accept_lbl = if is_male_partner { TXT_CHOICE_KEEP_OUTFITS_MALE } else { TXT_CHOICE_KEEP_OUTFIT };
@@ -256,10 +291,10 @@ pub fn open_street_escort_modal(keep_outfit_usd: u32, naked_usd: u32) {
     if is_modal_open() {
         return;
     }
-    if let Ok(a) = std::ffi::CString::new(format!("W aucie (w ubraniu) - ${keep_outfit_usd}")) {
+    if let Ok(a) = std::ffi::CString::new(tr().menu_car_outfit(keep_outfit_usd)) {
         bbc_mods::pause_entries::set_label(TXT_STREET_KEEP_OUTFIT, Some(Box::leak(a.into_boxed_c_str())));
     }
-    if let Ok(o) = std::ffi::CString::new(format!("W aucie (nago) - ${naked_usd}")) {
+    if let Ok(o) = std::ffi::CString::new(tr().menu_car_naked(naked_usd)) {
         bbc_mods::pause_entries::set_label(TXT_STREET_NAKED, Some(Box::leak(o.into_boxed_c_str())));
     }
     PENDING_CHOICE.store(CHOICE_NONE, Ordering::Release);
@@ -295,23 +330,23 @@ pub fn open_flirt_choice_modal(is_club: bool, club_name: Option<&str>) {
         (true, Some("The Rusty Anchor")) => c"THE RUSTY ANCHOR",
         (true, Some("Thirty Wolf")) => c"THIRTY WOLF",
         (true, Some("Jacob's Tavern")) => c"JACOB'S TAVERN",
-        (true, _) => c"CLUB FLIRT",
-        (false, _) => c"VICE CITY FLIRT",
+        (true, _) => tr().native_ui_club_flirt,
+        (false, _) => tr().native_ui_vice_city_flirt,
     };
     let body_cstr: &'static std::ffi::CStr = if is_club {
-        c"She catches your eye across the club floor. How do you make your move?"
+        tr().flirt_club_intro
     } else {
-        c"You catch her eye on the street. Shoot your shot:"
+        tr().flirt_street_intro
     };
     let smooth_cstr: &'static std::ffi::CStr = if is_club {
-        c"Smooth Line — Offer a Drink & Invite Her Out"
+        tr().flirt_club_smooth
     } else {
-        c"Smooth Compliment — Spit Game & Invite Her"
+        tr().flirt_street_smooth
     };
     let bold_cstr: &'static std::ffi::CStr = if is_club {
-        c"Bold Move — Ask to Take Her Straight Home"
+        tr().flirt_club_bold
     } else {
-        c"Bold Move — Invite Her Straight Back to Yours"
+        tr().flirt_street_bold
     };
     bbc_mods::pause_entries::set_label(TXT_FLIRT_TITLE, Some(title_cstr));
     bbc_mods::pause_entries::set_label(TXT_FLIRT_BODY, Some(body_cstr));
@@ -385,10 +420,10 @@ pub fn open_club_offer_modal(lap_usd: u32, vip_usd: u32) {
     if is_modal_open() {
         return;
     }
-    if let Ok(a) = std::ffi::CString::new(format!("Standard Lap Dance - ${lap_usd}")) {
+    if let Ok(a) = std::ffi::CString::new(tr().menu_lap_price(lap_usd)) {
         bbc_mods::pause_entries::set_label(TXT_CLUB_OFFER_LAP, Some(Box::leak(a.into_boxed_c_str())));
     }
-    if let Ok(o) = std::ffi::CString::new(format!("VIP Happy Ending - ${vip_usd}")) {
+    if let Ok(o) = std::ffi::CString::new(tr().menu_vip_price(vip_usd)) {
         bbc_mods::pause_entries::set_label(TXT_CLUB_OFFER_VIP, Some(Box::leak(o.into_boxed_c_str())));
     }
     PENDING_CHOICE.store(CHOICE_NONE, Ordering::Release);
@@ -410,7 +445,7 @@ pub fn open_club_upsell_modal(bonus_usd: u32, strip_label: &str) {
     if is_modal_open() {
         return;
     }
-    if let Ok(a) = std::ffi::CString::new(format!("Offer Happy Ending (+${bonus_usd})")) {
+    if let Ok(a) = std::ffi::CString::new(tr().menu_upgrade_price(bonus_usd)) {
         bbc_mods::pause_entries::set_label(TXT_CLUB_UPSELL_HAPPY, Some(Box::leak(a.into_boxed_c_str())));
     }
     if let Ok(o) = std::ffi::CString::new(strip_label) {
@@ -435,9 +470,7 @@ pub fn open_lucia_listing_modal(status_summary: &str) {
     if is_modal_open() {
         return;
     }
-    if let Ok(b) = std::ffi::CString::new(format!(
-        "Status: {status_summary}. Wybierz stawki za wizyty u siebie lub wstrzymaj ogłoszenie na Fappages:"
-    )) {
+    if let Ok(b) = std::ffi::CString::new(tr().menu_listing_status(status_summary)) {
         bbc_mods::pause_entries::set_label(TXT_LUCIA_LISTING_BODY, Some(Box::leak(b.into_boxed_c_str())));
     }
     PENDING_CHOICE.store(CHOICE_NONE, Ordering::Release);
@@ -463,20 +496,18 @@ pub fn open_incall_couch_modal(client_name: &str, rate_usd: u32, already_paid_ba
     if let Ok(t) = std::ffi::CString::new(client_name.to_uppercase()) {
         bbc_mods::pause_entries::set_label(TXT_INCALL_COUCH_TITLE, Some(Box::leak(t.into_boxed_c_str())));
     }
-    if let Ok(b) = std::ffi::CString::new(format!(
-        "{client_name} is ready on your couch. Give him a private lap dance or jump straight into a full VIP session:"
-    )) {
+    if let Ok(b) = std::ffi::CString::new(tr().menu_couch_choice(client_name)) {
         bbc_mods::pause_entries::set_label(TXT_INCALL_COUCH_BODY, Some(Box::leak(b.into_boxed_c_str())));
     }
     let lap_str = if already_paid_base {
-        "Give Private Lap Dance (Bonus Show)".to_owned()
+        tr().menu_lap_bonus.to_owned()
     } else {
-        format!("Give Private Lap Dance (+${rate_usd})")
+        tr().menu_lap_offer(rate_usd)
     };
     let vip_str = if already_paid_base {
-        format!("Full VIP Session — VISF (+${upsell_usd} Upsell)")
+        tr().menu_vip_upgrade(upsell_usd)
     } else {
-        format!("Full VIP Session — VISF (+${rate_usd})")
+        tr().menu_vip_offer(rate_usd)
     };
     if let Ok(l) = std::ffi::CString::new(lap_str) {
         bbc_mods::pause_entries::set_label(TXT_INCALL_COUCH_LAP, Some(Box::leak(l.into_boxed_c_str())));
@@ -504,26 +535,27 @@ pub fn open_incall_couch_modal(client_name: &str, rate_usd: u32, already_paid_ba
 /// foot in any apartment/house (Private Twerk & Strip Show vs Full VIP VISF Session — works with
 /// or without a stripper pole!).
 pub fn open_incall_standing_modal(client_name: &str, rate_usd: u32, already_paid_base: bool, upsell_usd: u32) {
-    if is_modal_open() {
-        return;
-    }
+    open_incall_standing_choice(client_name, rate_usd, already_paid_base, upsell_usd, None);
+}
+
+pub fn open_incall_standing_choice(client_name: &str, rate_usd: u32, already_paid_base: bool, upsell_usd: u32, pair: Option<crate::bootycall::GuestSelection>) {
+    if is_modal_open() { return; }
+    if let Ok(mut selected) = PAIR_GUEST.lock() { *selected = pair; }
     if let Ok(t) = std::ffi::CString::new(client_name.to_uppercase()) {
         bbc_mods::pause_entries::set_label(TXT_INCALL_STAND_TITLE, Some(Box::leak(t.into_boxed_c_str())));
     }
-    if let Ok(b) = std::ffi::CString::new(format!(
-        "{client_name} is ready for a private show at your place. Twerk & strip for cash tips, or start a full VIP session:"
-    )) {
+    if let Ok(b) = std::ffi::CString::new(tr().menu_show_choice(client_name)) {
         bbc_mods::pause_entries::set_label(TXT_INCALL_STAND_BODY, Some(Box::leak(b.into_boxed_c_str())));
     }
     let dance_str = if already_paid_base {
-        "Private Twerk & Strip Show (+3D Tips)".to_owned()
+        tr().menu_twerk_tips.to_owned()
     } else {
-        format!("Private Twerk & Strip Show (+${rate_usd} + Tips)")
+        tr().menu_show_offer(rate_usd)
     };
     let vip_str = if already_paid_base {
-        format!("Full VIP Session — VISF (+${upsell_usd} Upsell)")
+        tr().menu_vip_upgrade(upsell_usd)
     } else {
-        format!("Full VIP Session — VISF (+${rate_usd})")
+        tr().menu_vip_offer(rate_usd)
     };
     if let Ok(d) = std::ffi::CString::new(dance_str) {
         bbc_mods::pause_entries::set_label(TXT_INCALL_STAND_DANCE, Some(Box::leak(d.into_boxed_c_str())));
@@ -568,7 +600,6 @@ pub fn open_crib_choice_modal() {
 
 /// Called by `undress.rs` on the script thread right after `post_modal_dialog_locked` returns.
 pub(crate) fn on_modal_posted(handle: u32) {
-    MODAL_PENDING_OPEN.store(false, Ordering::Release);
     if handle != 0 {
         MODAL_HANDLE.store(handle, Ordering::Release);
         tracing::info!("intimacy: native in-game modal choice dialog opened (handle={handle})");
@@ -576,8 +607,13 @@ pub(crate) fn on_modal_posted(handle: u32) {
             crate::mandy_sink::acquire_modal_pause_token();
         }
     } else {
+        // Unwind a pending guest or companion choice through the regular cancel path.
+        if matches!(MODAL_KIND.load(Ordering::Acquire), MODAL_KIND_GUESTS | MODAL_KIND_CRIB | MODAL_KIND_INCALL_STANDING) {
+            PENDING_CHOICE.store(CHOICE_DECLINE, Ordering::Release);
+        }
         tracing::warn!("intimacy: post_modal_dialog_locked returned 0 (feed manager not ready)");
     }
+    MODAL_PENDING_OPEN.store(false, Ordering::Release);
 }
 
 /// Queues dismissing our native modal dialog cleanly if it is open and releases any Phase A pause token.
@@ -591,9 +627,10 @@ pub fn dismiss_kitchen_choice_modal() {
     }
 }
 
-/// Takes any completed player choice from the native modal dialog: `(choice, from_mission)`.
+/// Takes a mission or crib choice and the selected guests, if opened from the guest chooser.
 /// Only consumes Mission/Crib choices (leaves StreetEscort, Flirt & StripClub choices for their own consumers).
-pub fn take_choice() -> Option<(KitchenChoice, bool)> {
+pub fn take_choice() -> Option<(KitchenChoice, bool, Option<crate::bootycall::GuestSelection>)> {
+    if is_modal_open() { return None; }
     let kind = MODAL_KIND.load(Ordering::Acquire);
     if kind != MODAL_KIND_CRIB && kind != MODAL_KIND_MISSION {
         return None;
@@ -605,7 +642,9 @@ pub fn take_choice() -> Option<(KitchenChoice, bool)> {
         CHOICE_DECLINE => KitchenChoice::Decline,
         _ => return None,
     };
-    Some((choice, MODAL_FROM_MISSION.load(Ordering::Acquire)))
+    let mission = MODAL_FROM_MISSION.load(Ordering::Acquire);
+    let pair = PAIR_GUEST.lock().ok()?.take().filter(|_| !mission);
+    Some((choice, mission, pair))
 }
 
 /// Takes any completed player choice from the native Club / Street Flirt modal dialog.
@@ -623,7 +662,7 @@ pub fn take_flirt_choice() -> Option<FlirtApproach> {
 }
 
 fn take_choice_for_kind(expected_kind: u8) -> Option<KitchenChoice> {
-    if MODAL_KIND.load(Ordering::Acquire) != expected_kind {
+    if is_modal_open() || MODAL_KIND.load(Ordering::Acquire) != expected_kind {
         return None;
     }
     let raw = PENDING_CHOICE.swap(CHOICE_NONE, Ordering::AcqRel);
@@ -667,7 +706,12 @@ pub fn take_incall_couch_choice() -> Option<KitchenChoice> {
 
 /// Takes any completed player choice from Lucia's apartment standing paying-client modal.
 pub fn take_incall_standing_choice() -> Option<KitchenChoice> {
-    take_choice_for_kind(MODAL_KIND_INCALL_STANDING)
+    let choice = take_choice_for_kind(MODAL_KIND_INCALL_STANDING)?;
+    let pair = PAIR_GUEST.lock().ok()?.take();
+    if pair.is_some_and(|selection| !selection.guests.pair_ready()) {
+        return Some(KitchenChoice::Decline);
+    }
+    Some(choice)
 }
 
 /// Detour of `UIEventBus::Dispatch(bus, uiEvent*)` (`0x14224CD60`).

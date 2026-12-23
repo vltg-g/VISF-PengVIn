@@ -23,6 +23,8 @@
 //! - **On a final no (or when Jason leaves the chat)**: dismissive gesture + rejection speech line, her
 //!   `entity_handle` goes on a 3-minute cooldown so she cannot be spammed, and she walks off.
 
+use crate::locale::tr;
+use std::sync::LazyLock;
 use std::ffi::CStr;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
@@ -97,45 +99,45 @@ const FEMALE_HARD_REJECT_CLIPS: &[(&str, &str)] = &[
     (DICT_FEMALE_GESTURES, "f_mock_wave_fronthigh_lr_001"),
 ];
 
-const CLUB_ACCEPT_TOASTS: &[&str] = &[
-    "She's into you — she's leaving the club with you! Take her back to your place.",
-    "Smooth work! She's following you out of the club — head to your car or crib.",
-    "You charmed her right off the floor — lead her outside and take her home.",
-];
-const STREET_ACCEPT_TOASTS: &[&str] = &[
-    "Smooth rizz! She's coming with you — take her back to your place (or find a quiet car/wall).",
-    "She's all yours — lead her to your car and head back to your crib.",
-    "Clean pickup! She's following you now — GPS set to your nearest safehouse.",
-];
-const CLUB_REJECT_TOASTS: &[&str] = &[
-    "\"Not tonight, honey. Save the lines for someone else.\"",
-    "She rolls her eyes and waves you off across the club floor.",
-    "\"Nice try, big guy. I'm not leaving the club with you.\"",
-    "Rejected! She laughs you off and turns back to the music.",
-];
-const STREET_REJECT_TOASTS: &[&str] = &[
-    "\"Keep walking, pal. Not interested.\"",
-    "She scoffs, shakes her head, and brushes right past you.",
-    "\"Seriously? Try that line on someone else.\"",
-    "Curved! She waves you off and keeps moving down the block.",
-];
-const BOLD_REJECT_TOASTS: &[&str] = &[
-    "\"In your dreams, creep! Get lost!\"",
-    "She flips you off and walks straight away.",
-    "\"Way too forward. Back off!\"",
-];
+static CLUB_ACCEPT_TOASTS: LazyLock<[&'static str; 3]> = LazyLock::new(|| [
+    tr().flirt_club_accept_1,
+    tr().flirt_club_accept_2,
+    tr().flirt_club_accept_3,
+]);
+static STREET_ACCEPT_TOASTS: LazyLock<[&'static str; 3]> = LazyLock::new(|| [
+    tr().flirt_street_accept_1,
+    tr().flirt_street_accept_2,
+    tr().flirt_street_accept_3,
+]);
+static CLUB_REJECT_TOASTS: LazyLock<[&'static str; 4]> = LazyLock::new(|| [
+    tr().flirt_club_reject_1,
+    tr().flirt_club_reject_2,
+    tr().flirt_club_reject_3,
+    tr().flirt_club_reject_4,
+]);
+static STREET_REJECT_TOASTS: LazyLock<[&'static str; 4]> = LazyLock::new(|| [
+    tr().flirt_street_reject_1,
+    tr().flirt_street_reject_2,
+    tr().flirt_street_reject_3,
+    tr().flirt_street_reject_4,
+]);
+static BOLD_REJECT_TOASTS: LazyLock<[&'static str; 3]> = LazyLock::new(|| [
+    tr().flirt_bold_reject_1,
+    tr().flirt_bold_reject_2,
+    tr().flirt_bold_reject_3,
+]);
 
-const BOLD_NOT_YET_TOASTS: &[&str] = &[
-    "\"Wow. Try that again, slower.\"",
-    "\"Straight to that? You'll have to do better.\"",
-];
-const NOT_YET_TOASTS: &[&str] = &[
-    "\"Cute. But it's not going to be that easy.\"",
-    "\"Hm. Not sold yet. What else you got?\"",
-    "\"That line? Really? Okay, talk to me.\"",
-];
-const CHAT_RIGHT_TOASTS: &[&str] = &["She smiles. That landed.", "She laughs. Keep going.", "She steps a little closer."];
-const CHAT_WRONG_TOASTS: &[&str] = &["She looks away. Wrong move.", "\"Uh... okay.\" That didn't land.", "She checks her phone. You're losing her."];
+static BOLD_NOT_YET_TOASTS: LazyLock<[&'static str; 2]> = LazyLock::new(|| [
+    tr().flirt_bold_retry_1,
+    tr().flirt_bold_retry_2,
+]);
+static NOT_YET_TOASTS: LazyLock<[&'static str; 3]> = LazyLock::new(|| [
+    tr().flirt_retry_1,
+    tr().flirt_retry_2,
+    tr().flirt_retry_3,
+]);
+static CHAT_RIGHT_TOASTS: LazyLock<[&'static str; 3]> = LazyLock::new(|| [tr().flirt_chat_right_1, tr().flirt_chat_right_2, tr().flirt_chat_right_3]);
+static CHAT_WRONG_TOASTS: LazyLock<[&'static str; 3]> = LazyLock::new(|| [tr().flirt_chat_wrong_1, tr().flirt_chat_wrong_2, tr().flirt_chat_wrong_3]);
 
 /// One thing she says in the chat after a rejection. Her words hint at which reply fits.
 struct ChatLine {
@@ -144,68 +146,68 @@ struct ChatLine {
     wrong: &'static CStr,
 }
 
-const CHAT_LINES: &[ChatLine] = &[
+static CHAT_LINES: LazyLock<[ChatLine; 12]> = LazyLock::new(|| [
     ChatLine {
-        her: c"\"Let me guess, you say that to every girl out here.\"",
-        right: c"\"Only the ones who'd call me out on it.\"",
-        wrong: c"\"Yeah, and it usually works.\"",
+        her: tr().flirt_chat_1_her,
+        right: tr().flirt_chat_1_right,
+        wrong: tr().flirt_chat_1_wrong,
     },
     ChatLine {
-        her: c"\"I've had a really long day. I'm not in the mood for games.\"",
-        right: c"\"Fair. Want to tell me about it?\"",
-        wrong: c"\"Come on, smile a little.\"",
+        her: tr().flirt_chat_2_her,
+        right: tr().flirt_chat_2_right,
+        wrong: tr().flirt_chat_2_wrong,
     },
     ChatLine {
-        her: c"\"So what do you even do?\" She sounds actually curious.",
-        right: c"\"Odd jobs. Nothing I'd brag about.\"",
-        wrong: c"\"I'm kind of a big deal around here.\"",
+        her: tr().flirt_chat_3_her,
+        right: tr().flirt_chat_3_right,
+        wrong: tr().flirt_chat_3_wrong,
     },
     ChatLine {
-        her: c"\"Okay, make me laugh. You've got one shot.\"",
-        right: c"\"I practiced this in the mirror. It went better there.\"",
-        wrong: c"\"I'm not really the funny type.\"",
+        her: tr().flirt_chat_4_her,
+        right: tr().flirt_chat_4_right,
+        wrong: tr().flirt_chat_4_wrong,
     },
     ChatLine {
-        her: c"She looks you up and down. \"You always dress like that?\"",
-        right: c"\"This is me making an effort.\"",
-        wrong: c"\"You're one to talk.\"",
+        her: tr().flirt_chat_5_her,
+        right: tr().flirt_chat_5_right,
+        wrong: tr().flirt_chat_5_wrong,
     },
     ChatLine {
-        her: c"\"My friends are waiting for me, you know.\"",
-        right: c"\"Then I'll be quick. One minute, and you decide.\"",
-        wrong: c"\"Forget them, they can wait.\"",
+        her: tr().flirt_chat_6_her,
+        right: tr().flirt_chat_6_right,
+        wrong: tr().flirt_chat_6_wrong,
     },
     ChatLine {
-        her: c"\"My ex had that same confidence. Didn't end well.\"",
-        right: c"\"Then let's go slow. No pressure.\"",
-        wrong: c"\"Sounds like he couldn't handle you.\"",
+        her: tr().flirt_chat_7_her,
+        right: tr().flirt_chat_7_right,
+        wrong: tr().flirt_chat_7_wrong,
     },
     ChatLine {
-        her: c"\"I just moved here. I barely know the city.\"",
-        right: c"\"What made you pick Vice City?\"",
-        wrong: c"\"It's easy. Just stick with me.\"",
+        her: tr().flirt_chat_8_her,
+        right: tr().flirt_chat_8_right,
+        wrong: tr().flirt_chat_8_wrong,
     },
     ChatLine {
-        her: c"She tries not to smile. \"You don't give up, do you?\"",
-        right: c"\"Say the word and I'm gone. But you're smiling.\"",
-        wrong: c"\"Never. I always get what I want.\"",
+        her: tr().flirt_chat_9_her,
+        right: tr().flirt_chat_9_right,
+        wrong: tr().flirt_chat_9_wrong,
     },
     ChatLine {
-        her: c"\"I like people who do crazy stuff. You look kind of safe.\"",
-        right: c"\"Give me a day and I'll ruin that opinion.\"",
-        wrong: c"\"Safe is good. I'm in bed by ten.\"",
+        her: tr().flirt_chat_10_her,
+        right: tr().flirt_chat_10_right,
+        wrong: tr().flirt_chat_10_wrong,
     },
     ChatLine {
-        her: c"\"I hate when guys only talk about themselves.\"",
-        right: c"\"Then your turn. What are you into?\"",
-        wrong: c"\"Same. Like this one time, I...\"",
+        her: tr().flirt_chat_11_her,
+        right: tr().flirt_chat_11_right,
+        wrong: tr().flirt_chat_11_wrong,
     },
     ChatLine {
-        her: c"\"You seem nervous.\" She says it kindly.",
-        right: c"\"A little. You're kind of intimidating.\"",
-        wrong: c"\"Me? Nervous? Please.\"",
+        her: tr().flirt_chat_12_her,
+        right: tr().flirt_chat_12_right,
+        wrong: tr().flirt_chat_12_wrong,
     },
-];
+]);
 
 /// Interest she needs for a yes; at 0 it's a final no.
 const CHAT_INTEREST_GOAL: u8 = 4;
@@ -246,12 +248,12 @@ impl FlirtDifficulty {
         }
     }
 
-    pub const fn labels() -> &'static [&'static str] {
-        &[
-            "Normalne (klub 40% / ulica 50%)",
-            "Niskie (klub 20% / ulica 25%)",
-            "Wysokie (klub 60% / ulica 70%)",
-            "Zawsze tak (0% odmów)",
+    pub fn labels() -> [&'static str; 4] {
+        [
+            tr().flirt_difficulty_normal,
+            tr().flirt_difficulty_easy,
+            tr().flirt_difficulty_hard,
+            tr().flirt_difficulty_always,
         ]
     }
 }
@@ -337,7 +339,7 @@ pub fn acceptance_chance_pct(diff: FlirtDifficulty, is_club: bool, approach: Fli
 
 /// Pure deterministic mixer producing `0..100` from live session entropy (`now_ms`, `handle`, `salt`).
 #[inline]
-fn roll_0_99(now_ms: u64, handle: u32, salt: u64) -> u32 {
+pub(super) fn roll_0_99(now_ms: u64, handle: u32, salt: u64) -> u32 {
     let mut x = now_ms
         .wrapping_mul(0x9E37_79B9_7F4A_7C15)
         .wrapping_add((handle as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9))
@@ -456,9 +458,9 @@ impl Chat {
 
     fn title(&self) -> &'static CStr {
         match self.interest {
-            0 | 1 => c"INTEREST 1 / 4",
-            2 => c"INTEREST 2 / 4",
-            _ => c"INTEREST 3 / 4",
+            0 | 1 => tr().flirt_interest_1_4,
+            2 => tr().flirt_interest_2_4,
+            _ => tr().flirt_interest_3_4,
         }
     }
 
@@ -901,9 +903,9 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
             let (f_dict, f_clip) = FEMALE_ACCEPT_CLIPS[(roll as usize) % FEMALE_ACCEPT_CLIPS.len()];
             st.target_anim = Some(PendingAnim::new(target, f_dict, f_clip));
             crate::audio::request_ambient_speech(target, &[CTX_GREET_FRIENDLY]);
-            let pool = if is_club { CLUB_ACCEPT_TOASTS } else { STREET_ACCEPT_TOASTS };
+            let pool = if is_club { &CLUB_ACCEPT_TOASTS[..] } else { &STREET_ACCEPT_TOASTS[..] };
             let msg = pool[(roll as usize) % pool.len()];
-            let title = st.target_club.unwrap_or("VICE CITY FLIRT");
+            let title = st.target_club.unwrap_or(tr().flirt_vice_city_flirt);
             crate::undress::request_toast(&title.to_uppercase(), msg, 5.5);
             crate::haptics::trigger_accent_pulse(0.70);
             crate::trigger_pad_rumble_fallback(110, 120.0);
@@ -916,12 +918,12 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
                 crate::audio::request_ambient_speech(target, &[CTX_GREET_FRIENDLY]);
             }
             let pool = match (chat_answer, approach) {
-                (Some((true, _)), _) => CHAT_RIGHT_TOASTS,
-                (Some(_), _) => CHAT_WRONG_TOASTS,
-                (None, FlirtApproach::Bold) => BOLD_NOT_YET_TOASTS,
-                (None, _) => NOT_YET_TOASTS,
+                (Some((true, _)), _) => &CHAT_RIGHT_TOASTS[..],
+                (Some(_), _) => &CHAT_WRONG_TOASTS[..],
+                (None, FlirtApproach::Bold) => &BOLD_NOT_YET_TOASTS[..],
+                (None, _) => &NOT_YET_TOASTS[..],
             };
-            crate::undress::request_toast("FLIRT", pool[(roll as usize) % pool.len()], 2.5);
+            crate::undress::request_toast(tr().flirt_title, pool[(roll as usize) % pool.len()], 2.5);
         } else {
             // Which button she was lost on says nothing about how hard Jason came on.
             let approach = FlirtApproach::Smooth;
@@ -940,14 +942,14 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
                 }
             }
             let pool = if approach == FlirtApproach::Bold {
-                BOLD_REJECT_TOASTS
+                &BOLD_REJECT_TOASTS[..]
             } else if is_club {
-                CLUB_REJECT_TOASTS
+                &CLUB_REJECT_TOASTS[..]
             } else {
-                STREET_REJECT_TOASTS
+                &STREET_REJECT_TOASTS[..]
             };
             let msg = pool[(roll as usize) % pool.len()];
-            let title = if is_club { "REJECTED AT THE CLUB" } else { "REJECTED" };
+            let title = if is_club { tr().flirt_rejected_at_the_club } else { tr().flirt_rejected };
             crate::undress::request_toast(title, msg, 4.5);
         }
 
@@ -964,8 +966,8 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
         FlirtPhase::Idle => {
             if st.candidate_ped != 0 && is_ped_live(st.candidate_ped) {
                 let lbl = match st.candidate_club {
-                    Some(club) => format!("Flirt ({club})"),
-                    None => "Flirt".to_string(),
+                    Some(club) => tr().flirt_club_prompt(club),
+                    None => tr().flirt_prompt.to_string(),
                 };
                 crate::prompt::set_flirt_prompt(Some(&lbl));
                 st.prompt_visible = true;
@@ -1027,8 +1029,8 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
                 }
                 if accepted && alive {
                     let display_name = match club {
-                        Some(_) => "Club Date",
-                        None => "Vice City Date",
+                        Some(_) => tr().flirt_club_date,
+                        None => tr().flirt_vice_city_date,
                     };
                     // Keep protection active across handoff to `bootycall::request_adopt_live_companion`!
                     finish_cleanup_locked(&mut st, false);

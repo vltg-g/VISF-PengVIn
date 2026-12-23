@@ -1,6 +1,6 @@
 # VISF — VI Sex Framework (Linux / PengVIn Port)
 
-> **Work In Progress (WIP):** Unofficial Linux/PengVIn port of [fxceless/VISF](https://github.com/fxceless/VISF) based on **v0.1.25-wip**. Supports **BOTH playable protagonists** (Jason & Lucia — including Jason ↔ Lucia mutual intimacy & Character-Swapped Mandy & Vicki), the **Native Jack of Hearts Strip Club Job** (clock-in, solid stage unlock, real brass pole snapping with 9 grounded pole moves, off-stage tipping patrons, and fade-to-black 2F VIP booth private dances + VISF happy endings), **Club & Street Flirting ("Rizz")** with native rejection odds, **Real Crib Furniture** across 15 safehouses (beds, couches, chairs, tables, and kitchen counters), **Public & Alley Walls** anywhere in Leonida, **Parked Car Sex & Open Pickup Truck Beds**, **Pester** (50 women for Jason, the same women plus 12 men for Lucia), **Fappages** (10 female escorts for Jason / 10 male escorts or reversed incall for Lucia), **Contacts & WhatUp!** (Mandy & Lucia for Jason / 6 story males for Lucia), **Strangers**, and **15 drop-in `.panim` animation packs**. More partners, story hooks, animation packs, and customization options will be added in future updates.
+> **Work In Progress (WIP):** Unofficial Linux/PengVIn port of [fxceless/VISF](https://github.com/fxceless/VISF) based on **v0.1.25-wip**. Supports **BOTH playable protagonists** (Jason & Lucia — including Jason ↔ Lucia mutual intimacy & Character-Swapped Mandy & Vicki), the **Native Jack of Hearts Strip Club Job** (clock-in, solid stage unlock, real brass pole snapping with 9 grounded pole moves, off-stage tipping patrons, and fade-to-black 2F VIP booth private dances + VISF happy endings), **Club & Street Flirting ("Rizz")** with native rejection odds, **Real Crib Furniture** across 15 safehouses (beds, couches, chairs, tables, and kitchen counters), **Public & Alley Walls** anywhere in Leonida, **Parked Car Sex & Open Pickup Truck Beds**, **Pester** (50 women for Jason, the same women plus 12 men for Lucia), **Fappages** (10 female escorts for Jason / 10 male escorts or reversed incall for Lucia), **Contacts & WhatUp!** (Mandy & Lucia for Jason / 6 story males for Lucia), **Strangers**, and **22 drop-in `.panim` animation packs with 162 positions**. More partners, story hooks, animation packs, and customization options will be added in future updates.
 
 > **Compatibility Warning:** While VISF is in WIP, running it alongside other mods may potentially cause bugs or conflicts. If you run into unexpected behavior, test VISF standalone or disable other mods in **PengVIn Launcher → Mods**.
 
@@ -15,22 +15,42 @@ VISF (VI Sex Framework) is a native paired-animation framework for an Xbox title
 ## Port Differences (vs. Windows VODKA / LARP)
 
 - **Configuration:** There is no VISF page inside the in-game pause menu. Configure the mod in **PengVIn Launcher → Mods** or via `config/visf-pengvin.toml` (synced automatically to `intimacy-keys.ini` on launch).
-- **Language:** English is the default. Choose **PL** or **EN** under **Język / Language** in **PengVIn Launcher → Mods**, then restart the game to apply the change.
 - **Input & Mouse:** Fixed scroll wheel zoom, mouse button mapping (`LMB`/`RMB`/`MMB`/`Mouse4`/`Mouse5`), and `Shift`/`Ctrl`/`Alt` modifier mapping in `key_down_shim`.
 - **Haptics:** Direct USB DualSense haptics and adaptive triggers are not included (standard controller input via `ioPad` works).
 - **Strangers Portraits:** Uses `card_grab` instead of Windows Graphics Capture (WGC).
-- **Base Version:** Based on upstream **v0.1.25-wip** (features added in v0.1.26-wip such as Multiple Guests / Trio scenes, Vocal Intensity, and the 7 new animation packs are not included in this build yet).
+- **Base Version:** The Linux port is based on upstream **v0.1.25-wip**. The Linux **v0.1.1-wip** release includes the **v0.1.26-wip** and **v0.1.27-wip** changes below.
 
 ---
 
-## Current Features (v0.1.25-wip Base)
+## Languages
+
+VISF supports all **13 GTA 6 languages**. English (`en`) is the default and fallback. The other languages are Polish (`pl`), French (`fr`), German (`de`), Italian (`it`), Spanish (Spain, `es-ES`), Spanish (Mexico, `es-MX`), Brazilian Portuguese (`pt-BR`), Russian (`ru`), Japanese (`ja`), Korean (`ko`), Simplified Chinese (`zh-CN`), and Traditional Chinese (`zh-TW`).
+
+Choose a language from the **Language** dropdown in `visf-installer` or under **PengVIn Launcher → Mods → Language / Język** after the first launch. Restart the game to apply changes made in the Launcher.
+
+## What's New in v0.1.1-wip
+
+### Upstream v0.1.26-wip
+
+- **Seven new animation packs** bring the release to **22 packs and 162 positions**. The new packs are `foot_furniture` (1), `foot_pleasure` (3), `foot_worship` (3), `pair_ff` (2), `threesome_fff` (3), `threesome_mff` (5), and `threesome_mmf` (3).
+- **Vocal Intensity** is available in the PengVIn Launcher or as `intimacy.vocal_intensity` in `config/visf-pengvin.toml`. Choice indices `0`, `1` (default), and `2` sync to `soft`, `normal`, and `wild` in `intimacy-keys.ini`.
+- **Multiple guests and Trio** are available through **Spend Time**, **Quick Start**, or **Use Bed** when two compatible invited guests are nearby and on foot. **Pair** starts with one guest, **Trio** includes both, and **Cancel** closes the menu. Trio uses `threesome_mff` for Jason with two women, `threesome_mmf` for Lucia with two men, or `threesome_fff` for Lucia with two women. Lucia can also use `pair_ff` with an invited female companion. Stage and pack changes stay within the selected cast.
+
+### Upstream v0.1.27-wip
+
+- **Strangers** searches more reliably for the game's phone archive and falls back to the game path in PengVIn's `config.toml`.
+- **Independent physics sliders** set breast and buttock physics from **0% to 200%** in **5%** steps. Existing on/off settings migrate to 100% and 0%, respectively.
+- **Wall positions** align automatically with the wall. *Wall Seduction*, *Wall Pinned & Lifted*, and *Wall Pressed From Behind* cap buttock movement at **45%**.
+- **Roadside clients** give you more time to respond and stay fully clothed. Pickup odds are recalculated without resetting the timer.
+
+## Current Features
 
 - **Movable Cameras** — During a scene, tap `LB + RB` or `F6` to cycle to either POV or Cinematic Close-Up. Release the bumpers, then look around with the right stick and zoom with `LT` / `RT`. On PC, use the mouse and scroll wheel.
 - **Free Scene Movement** — On by default. Configure it in `config/visf-pengvin.toml` / **PengVIn Launcher → Mods** to move the whole scene through walls, furniture and floors. With Whole Scene selected, press `RB` + left stick click or `Numpad 5` to reset.
 - **Partner Prompts** — Toggle **Jason & Lucia Prompts** in **PengVIn Launcher → Mods** / config to show or hide Spend Time and partner prompts at furniture, by walls, and inside or near parked cars. Defaults to on. You can still send an invited partner home, use manual shortcuts, and interact with other contacts.
 
 ### Dedicated SFM First-Person POV Pack (`sfm_pov_pack`, 7 Positions) & Whole-Pack Skipping Hotkeys
-- Adds a standalone 7-stage First-Person POV pack (SFM Doggy POV, Kneeling Blowjob POV, Mating Press POV, Cowgirl Ride POV, Reverse Cowgirl POV, Prone Bone POV, Standing Rear POV) alongside all 14 existing 3rd-person packs (untouched).
+- Adds a standalone 7-stage First-Person POV pack (SFM Doggy POV, Kneeling Blowjob POV, Mating Press POV, Cowgirl Ride POV, Reverse Cowgirl POV, Prone Bone POV, Standing Rear POV).
 - **Scoped Auto-POV Camera:** Entering `sfm_pov_pack` saves your current 3rd-person camera mode, activates pose-aware SFM First-Person POV + automatic upper-body & chest-hair hiding (`BODYUPPERS` + chest/body hair hidden cleanly with zero obstruction), stays active while swiping through all 7 POV stages, and immediately restores your 3rd-person camera and upper body upon leaving the pack or exiting the scene.
 - **Instant Whole-Pack Skipping:** Jump whole packs anytime mid-scene with `\` / `Insert` (Next Pack) & `Delete` (Previous Pack) on keyboard, or `LB + X` / `L1 + Square` (Next Pack) & `LB + A` / `L1 + Cross` (Previous Pack) on controller (all customizable via `config/visf-pengvin.toml` / `intimacy-keys.ini`).
 
@@ -69,7 +89,7 @@ VISF (VI Sex Framework) is a native paired-animation framework for an Xbox title
 
 ### Customizable KB+M & Controller Keybinds (`config/visf-pengvin.toml` / `intimacy-keys.ini`)
 - Live hot-reloading keybinds (~1.5s) editable in `intimacy-keys.ini` (automatically synced from `config/visf-pengvin.toml` on launch) or via **PengVIn Launcher → Mods**.
-- Supports single keys, 2-input KB+M combos (`Ctrl+E`, `Alt+WheelUp`), mouse buttons (`LMB`/`RMB`/`MMB`/`Mouse4`/`Mouse5`), scroll wheel (`WheelUp`/`WheelDown`), optional `kb_move_mod` hold-to-move/rotate, and arbitrary 2-button controller combos (`LB+Y`, `LT+X`, `L3+Y`, plus PlayStation aliases).
+- Supports single keys, 2-input KB+M combos (`Ctrl+E`, `Alt+WheelUp`), mouse buttons (`LMB`/`RMB`/`MMB`/`Mouse4`/`Mouse5`), scroll wheel (`WheelUp`/`WheelDown`), `kb_move_mod` hold-to-move/rotate (`Shift` by default), and arbitrary 2-button controller combos (`LB+Y`, `LT+X`, `L3+Y`, plus PlayStation aliases).
 - **Device-Aware Native `CUiPrompt` Keycap Icons & Flag 13 Coexistence:** Renders real native keycap icons with zero fake bracket text, live-switching between KB+M keycaps and controller icons as you switch devices, plus native in-scene gameplay control lock (`CControlMgr::UpdateIdleCheck`).
 
 ### Native Paired Animation Engine
@@ -80,7 +100,10 @@ VISF (VI Sex Framework) is a native paired-animation framework for an Xbox title
 - **Whole-Scene Positioning & Clean HUD:** Move, lift, and rotate both actors together cleanly out of furniture/walls on controller (`RB` + sticks/D-Pad) or keyboard (`Numpad`), automatic WorldProbe floor/wall boundary clearance & lying-stage floor lift, stabilized SMH/SecMo hair physics, plus a **Scene Status Notifications** toggle in config for a clean HUD.
 - **Atomic outfit stripping & restoration** — strips actors cleanly for scenes and restores every worn piece atomically on exit.
 
-### 15 Included Drop-In `.panim` Animation Packs (Located in `packs/` in Release Archives)
+### 22 Included Drop-In `.panim` Animation Packs (162 Positions)
+
+The release archives contain these 15 base packs in `packs/` alongside the seven additions listed above.
+
 - `sfm_pov_pack` — 7 dedicated First-Person SFM POV positions (Doggy POV, Kneeling Blowjob POV, Mating Press POV, Cowgirl Ride POV, Reverse Cowgirl POV, Prone Bone POV, Standing Rear POV) with automatic scoped SFM POV camera & upper-body/chest-hair hiding
 - `lucia_pleasure_bed` — 14 female-pleasure bed positions (Kiss & Breast Caress, Clit/Nipple Foreplay, Fingering, Cunnilingus, Facesitting, Cowgirl, Missionary, Spooning, Carry)
 - `lucia_femdom_riding` — 12 femdom & riding bed positions (Facesitting series, Dominant 69, Femdom Cowgirl, Reverse Cowgirl, Amazon)
@@ -121,7 +144,7 @@ VISF (VI Sex Framework) is a native paired-animation framework for an Xbox title
 - Injects Mandy natively into Jason's Contacts and WhatUp! apps with stock `CONTACT_MANDY` avatar, native typing indicator, reply, and `Text_Alert` chime.
 - **Mode A (Away From Home):** Spawns Mandy outside her Key Lento house with a GPS route; drive over to pick her up — she joins Jason's native `CPedGroup` companion AI, boards and rides in vehicles naturally, and follows you home.
 - **Mode B (At Jason's Crib):** Mandy walks right up the stairs to your deck/house in ~5 seconds via native navmesh.
-- **Native Safehouse Prompts:** On foot at any safehouse near Mandy (or any Pester / Fappages companion), press the displayed native prompt key/button (e.g. `F` / `E` / `Y` for Spend Time With, `B` / `MOUSE3` / `X` for Send Home — respects custom bindings automatically). Prompts hide inside vehicles so `F`/`Y` exits cars cleanly.
+- **Native Safehouse Prompts:** On foot at any safehouse near Mandy (or any Pester / Fappages companion), press the displayed native prompt key/button (e.g. `F` / `E` / `Y` for Spend Time With, `B` / `MOUSE3` / `X` for Send Home — respects custom bindings automatically). With two compatible guests nearby, **Spend Time** opens the native **Pair / Trio / Cancel** menu. Prompts hide inside vehicles so `F`/`Y` exits cars cleanly.
 
 ### Strangers on Jason’s Phone (Linux `card_grab` Capture)
 - Strangers is included in `libvisf_pengvin.so` with no separate setup required. In **PengVIn Launcher → Mods** / `config/visf-pengvin.toml`, enable **Intimacy Framework** and **Strangers (Jason's Phone)** (off by default). Leave **Club & Street Flirting (Jason)** on to meet new contacts.
@@ -130,24 +153,39 @@ VISF (VI Sex Framework) is a native paired-animation framework for an Xbox title
 
 ---
 
-## Optional Texture Patches (Windows Tools Only)
-
-On Linux, the upstream Windows `.exe` patchers (`Pester-UI-Patcher.exe` and `Mandy-Areola-Patcher.exe`) are **not** included in this repository or its releases.
-- Without patching local game archives, **Pester**, **Fappages**, and **Mandy** still function normally without crashing, using stock card-back placeholders, stock app icons, and stock chest textures.
-- If you want the custom 50 AI Pester portraits, custom phone app icons, or Mandy's patched chest areola texture, you must run the upstream Windows patchers from `fxceless/VISF` on your own local game archive copies (`data/ttdb/ui/ttdb_ui.ttpf` and `data/ttdb/peds/ttdb_peds_1_3.ttpf`).
-
----
-
 ## Installation
 
-1. Download `visf-pengvin.zip` or `visf-pengvin.tar.gz` from the **Releases** tab (all 15 animation `packs/` are included inside the release archives, not in the git repo).
-2. Extract the archive into your PengVIn mods directory:
-   ```text
-   ~/.local/share/PengVIn/mods/visf-pengvin/
-   ```
-   *(or your custom `title.mods` directory)*
-3. Verify the layout contains `libvisf_pengvin.so`, `mod.toml`, and `packs/` (15 folders).
-4. Open **PengVIn Launcher → Mods** and enable **VISF**.
+### Recommended
+
+1. Download `visf-pengvin.tar.gz` from the [v0.1.1-wip release](https://github.com/vltg-g/VISF-PengVIn/releases/tag/v0.1.1-wip) and extract it. Keep `visf-installer` next to the extracted `visf-pengvin/` folder.
+2. Close the game, run `./visf-installer`, and choose your language from the dropdown. Leave all three checkboxes selected and confirm the game folder. The installer reads the game path from PengVIn's `config.toml` when available.
+3. Click **Install / Update**. The installer installs or updates the mod and all 22 animation packs, patches the Pester UI and Mandy texture `.ttpf` archives, and saves the originals alongside them with the `.bbc-orig` suffix.
+4. Open **PengVIn Launcher → Mods** and enable **VISF Intimacy**.
+
+### Manual
+
+1. Close the game and copy the extracted `visf-pengvin/` folder to `~/.local/share/PengVIn/mods/visf-pengvin/` or the equivalent location under your custom `title.mods` directory.
+2. To apply the optional texture patches, download the standalone `pester-ui-patcher` and `mandy-areola-patcher` release assets and run `chmod +x pester-ui-patcher mandy-areola-patcher`. Pester adds the 50 portraits and Pester and Fappages icons to `data/ttdb/ui/ttdb_ui.ttpf`. Mandy updates the texture in `data/ttdb/peds/ttdb_peds_1_3.ttpf`.
+3. Run either patcher without arguments to open its GUI. On the command line, both accept the following options.
+
+   | Option | Arguments | Action |
+   | --- | --- | --- |
+   | `--status` | `<game-folder>` | Check patch and backup status |
+   | `--patch` | `<game-folder>` | Patch in place and save the original as a `.bbc-orig` backup |
+   | `--restore` | `<game-folder>` | Restore the original from its backup |
+   | `--patch-copy` | `<source.ttpf> <output.ttpf>` | Write a patched copy to a separate file |
+
+4. Open **PengVIn Launcher → Mods** and enable **VISF Intimacy**.
+
+### Via PengVIn Launcher (Builds from Source, Requires Rust)
+
+1. Open **PengVIn Launcher → Mods → Browse → Sources**.
+2. Paste `https://github.com/vltg-g/VISF-PengVIn` and click **+ Add**.
+3. Click **Done**, select **VISF Intimacy**, and install it.
+
+### Bug Reports
+
+Click **Export Bug Report** in `visf-installer` to save a ZIP with anonymized diagnostics and logs and open the GitHub bug report template. Review the ZIP before attaching it to your issue.
 
 ---
 
@@ -161,9 +199,27 @@ cargo build --release --locked
 
 Output library: `target/release/libvisf_pengvin.so`
 
-To run unit tests:
+Build the native GUI installer from the repository root.
+
+```bash
+cargo build --release --locked --manifest-path tools/visf-installer/Cargo.toml
+```
+
+The executable is at `tools/visf-installer/target/release/visf-installer`.
+
+Build the standalone patchers separately.
+
+```bash
+cargo build --release --locked --manifest-path tools/pester-ui-patcher/Cargo.toml
+cargo build --release --locked --manifest-path tools/mandy-areola-patcher/Cargo.toml
+```
+
+Run the shared backend tests in both languages. See [locales](locales/README.md) for the catalog layout.
+
 ```bash
 cargo test --locked
+VISF_TEST_LANGUAGE=pl cargo test --locked
+cargo test --locked --manifest-path tools/visf-installer/Cargo.toml
 ```
 
 ---
@@ -201,7 +257,6 @@ cargo test --locked
 ## Honest Limitations (Current WIP Build)
 
 - **Animation clipping & hand-placement polish is still in progress:** Not all animation packs or clipping/hand misplacement issues are fixed yet — several remaining packs (bed, couch, chair, table, car, wall, and Lucia packs) have not yet been individually polished per stage and will be addressed in upcoming updates.
-- **No custom UI/body texture patchers on Linux:** Because VISF never redistributes copyrighted game archives and the upstream patchers are Windows `.exe` tools, Pester, Fappages, and Mandy use stock placeholders unless you patch your local game archives separately with the upstream Windows tools.
 - **Phone contacts during free roam:** Jason and Lucia have different contact lists. Lucia can invite both men and women through Pester. Phone meetups are unavailable during active missions.
 - **No savegame persistence for Pester matches:** Match history and swipe deck position reset on game restart / save reload by design so VISF never mutates or risks corrupting your save files.
 - **Shared intimate audio & text-only WhatUp! scheduling:** Pester dates spawn their real in-game 3D gym/beach ped models & outfits with skin-tone-matched nipples, areolas, and genitals, while in-scene moans use VISF's shared native VOFX voice pool and WhatUp! meetups use text-only replies (no custom voice-acted phone calls).

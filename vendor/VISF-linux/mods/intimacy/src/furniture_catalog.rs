@@ -21,22 +21,23 @@ pub enum FurnitureKind {
     TruckBed = 12,
 }
 
+use crate::locale::tr;
+
 impl FurnitureKind {
-    // Keep prompt_noun and internal anchor IDs unchanged for diagnostics.
-    pub const fn action_label(self) -> &'static str {
+    pub fn action_label(self) -> &'static str {
         match self {
-            Self::Bed => "Przejdź do łóżka",
-            Self::Couch => "Usiądź na kanapie",
-            Self::Chair => "Użyj krzesła",
-            Self::Table => "Użyj stołu",
-            Self::Counter => "Użyj blatu",
-            Self::Wall => "Podejdź do ściany",
-            Self::CarFront => "Usiądź z przodu",
-            Self::CarRear => "Usiądź z tyłu",
-            Self::CarHood => "Użyj maski auta",
-            Self::CarTrunk => "Użyj bagażnika",
-            Self::CarSide => "Stań przy aucie",
-            Self::TruckBed => "Wejdź na pakę",
+            Self::Bed => tr().action_bed,
+            Self::Couch => tr().action_couch,
+            Self::Chair => tr().action_chair,
+            Self::Table => tr().action_table,
+            Self::Counter => tr().action_counter,
+            Self::Wall => tr().action_wall,
+            Self::CarFront => tr().action_front_seat,
+            Self::CarRear => tr().action_backseat,
+            Self::CarHood => tr().action_car_hood,
+            Self::CarTrunk => tr().action_car_trunk,
+            Self::CarSide => tr().action_car_side,
+            Self::TruckBed => tr().action_truck_bed,
         }
     }
 

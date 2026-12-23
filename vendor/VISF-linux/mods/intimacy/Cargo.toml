@@ -6,11 +6,13 @@ license = "GPL-3.0-or-later"
 description = "the Xbox title paired animation framework (runtime skeleton pose driver + drop-in .panim packs) and Mandy sink mission (COM_KBOS_NEIGHB) scene trigger"
 
 [dependencies]
+visf-locales = { path = "../../../../locales" }
 bbc-mods = { path = "../.." }
 tracing = "0.1"
 
 [target.'cfg(not(windows))'.dependencies]
 miniz_oxide = "0.8.9"
+toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", features = [

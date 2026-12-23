@@ -1,0 +1,35 @@
+name: Bug report
+description: Report a problem with VISF-PengVIn or its installer.
+title: "[Bug] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe what you expected and what actually happened.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Launch the game with ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other enabled mods
+      description: List their names and versions, or enter None. Does the issue persist with only VISF enabled?
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Installer summary
+      description: Keep the summary if the installer filled it in.
+  - type: textarea
+    id: attachment
+    attributes:
+      label: Bug report ZIP
+      description: Use Export Bug Report in the installer. Review the logs and configuration for private information, then drag visf-bug-report-*.zip here.

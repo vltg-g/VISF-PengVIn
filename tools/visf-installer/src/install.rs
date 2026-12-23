@@ -1,0 +1,260 @@
+use anyhow::{Context, Result, bail, ensure};
+use mandy_areola_patcher as mandy;
+use pester_ui_patcher as pester;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+use visf_locales::{LANGUAGE_KEY, Language};
+
+pub(crate) const LIB: &str = "libvisf_pengvin.so";
+pub(crate) const CFG: &str = "config/visf-pengvin.toml";
+pub(crate) const MOD_ID: &str = "visf-pengvin";
+
+pub fn detect(home: &Path, xdg: Option<PathBuf>) -> Option<PathBuf> {
+    xdg.filter(|p| p.is_absolute())
+        .into_iter()
+        .chain([home.join(".config")])
+        .find_map(|dir| {
+            let text = fs::read_to_string(dir.join("PengVIn/config.toml")).ok()?;
+            let doc = toml_edit::Document::parse(&text).ok()?;
+            let path = Path::new(doc.get("game")?.as_str()?);
+            if let Ok(rest) = path.strip_prefix("~") {
+                Some(home.join(rest))
+            } else {
+                path.is_absolute().then(|| path.to_owned())
+            }
+        })
+}
+
+#[derive(Clone)]
+pub struct Job {
+    pub game: PathBuf,
+    pub mods_root: PathBuf,
+    pub source: PathBuf,
+    pub selected: [bool; 3],
+    pub language: Language,
+}
+
+impl Job {
+    pub fn target(&self) -> PathBuf {
+        self.mods_root.join(MOD_ID)
+    }
+
+    pub fn installed(&self) -> bool {
+        let target = self.target();
+        target.join(LIB).is_file() && target.join("mod.toml").is_file()
+    }
+
+    pub fn run(&self, restore: bool, log: &mut dyn FnMut(&str)) -> Result<()> {
+        let text = self.language.catalog();
+        let [install, ui, skin] = self.selected;
+        if restore || ui || skin {
+            ensure!(self.game.is_dir(), text.installer_choose_folder);
+        }
+        let a = pester::resolve_ttpf(&self.game);
+        let b = mandy::resolve_ttpf(&self.game);
+        if restore {
+            let mut errors = Vec::new();
+            let mut found = false;
+            for (file, backup, is_ui) in [
+                (&a, pester::backup_path_for(&a), true),
+                (&b, mandy::backup_path_for(&b), false),
+            ] {
+                if !backup.is_file() {
+                    log(&text.installer_skipped(backup.display()));
+                    continue;
+                }
+                found = true;
+                let result = if is_ui {
+                    pester::restore_original(&self.game, &mut *log)
+                } else {
+                    mandy::restore_original(&self.game, &mut *log)
+                };
+                if let Err(e) = result {
+                    errors.push(format!("{}: {e}", file.display()));
+                }
+            }
+            ensure!(errors.is_empty(), "{}", errors.join("\n"));
+            ensure!(found, text.installer_no_backups);
+            return Ok(());
+        }
+        ensure!(install || ui || skin, text.installer_select_component);
+        for (enabled, file) in [(ui, &a), (skin, &b)] {
+            ensure!(
+                !enabled || file.is_file(),
+                text.installer_missing_file(file.display())
+            );
+        }
+        if install {
+            self.install(log)?;
+        }
+        if ui {
+            log("Pester UI • ttdb_ui.ttpf");
+            pester::apply_patch_in_place(&a, &mut *log).map_err(anyhow::Error::msg)?;
+            log("Pester UI OK");
+        }
+        if skin {
+            log("Mandy • ttdb_peds_1_3.ttpf");
+            mandy::apply_patch_in_place(&b, &mut *log).map_err(anyhow::Error::msg)?;
+            log("Mandy OK");
+        }
+        Ok(())
+    }
+
+    fn install(&self, log: &mut dyn FnMut(&str)) -> Result<()> {
+        let text = self.language.catalog();
+        let src = ["mod", MOD_ID, "."]
+            .map(|p| self.source.join(p))
+            .into_iter()
+            .find(|p| {
+                p.join(LIB).is_file() && p.join("mod.toml").is_file() && p.join("packs").is_dir()
+            })
+            .with_context(|| text.installer_missing_package(LIB, self.source.display()))?;
+        fs::create_dir_all(&self.mods_root)
+            .with_context(|| self.mods_root.display().to_string())?;
+        let root = self.mods_root.canonicalize()?;
+        let dest = root.join(MOD_ID);
+        let src = src.canonicalize()?;
+        ensure!(
+            !dest.starts_with(&src) && !src.starts_with(&dest),
+            text.installer_overlap
+        );
+        log(text.installer_preparing);
+        let stage = tempfile::tempdir_in(&root)?;
+        let mut files = Vec::new();
+        for name in ["packs", "README.md", LIB, "mod.toml"] {
+            if name == "README.md" && !src.join(name).try_exists()? {
+                continue;
+            }
+            collect(&src, Path::new(name), &mut files)?;
+        }
+        ensure!(
+            files.iter().any(|p| p.starts_with("packs")),
+            text.installer_empty_packs
+        );
+        for rel in &files {
+            let from = src.join(rel);
+            let path = stage.path().join(rel);
+            fs::create_dir_all(path.parent().context("Invalid package path")?)?;
+            fs::copy(&from, &path).with_context(|| text.installer_copy_failed(from.display()))?;
+            validate_destination(&dest, rel)?;
+        }
+
+        // PengVIn loads a flat table from the shared .pengvin/config directory.
+        // Keep the mod-local copy in sync without mixing their other settings.
+        let local = dest.join(CFG);
+        let active = root.join(".pengvin").join(CFG);
+        let schema = root.join(".pengvin/settings/visf-pengvin.toml");
+        for path in [&local, &active, &schema] {
+            validate_destination(&root, path.strip_prefix(&root)?)?;
+        }
+        let template = src.join(CFG);
+        let local_source = if local.try_exists()? {
+            &local
+        } else {
+            validate_destination(&src, Path::new(CFG))?;
+            &template
+        };
+        let configs = [
+            (
+                &local,
+                stage_config(stage.path(), local_source, self.language)?,
+            ),
+            (&active, stage_config(stage.path(), &active, self.language)?),
+        ];
+        for cfg in [&local, &active, &schema] {
+            if cfg.try_exists()? {
+                let mut backup = tempfile::Builder::new()
+                    .prefix("visf-pengvin.toml.")
+                    .suffix(".bak")
+                    .tempfile_in(cfg.parent().context("Invalid config path")?)?;
+                std::io::copy(&mut fs::File::open(&cfg)?, &mut backup)?;
+                let (_, path) = backup.keep()?;
+                log(&text.installer_backup(path.display()));
+            }
+        }
+        for rel in files {
+            let out = dest.join(&rel);
+            fs::create_dir_all(out.parent().context("Invalid destination")?)?;
+            fs::rename(stage.path().join(rel), &out)
+                .with_context(|| text.installer_install_failed(out.display()))?;
+        }
+        for (path, staged) in configs {
+            fs::create_dir_all(path.parent().context("Invalid config directory")?)?;
+            staged
+                .persist(path)
+                .with_context(|| text.installer_install_failed(path.display()))?;
+        }
+        log("VISF-PengVIn OK");
+        Ok(())
+    }
+}
+
+fn collect(root: &Path, rel: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
+    let path = root.join(rel);
+    let meta = fs::symlink_metadata(&path)?;
+    if meta.is_dir() && rel.starts_with("packs") {
+        for entry in fs::read_dir(path)? {
+            collect(root, &rel.join(entry?.file_name()), files)?;
+        }
+    } else if meta.is_file() && rel != Path::new("packs") {
+        files.push(rel.to_owned());
+    } else {
+        bail!("Invalid package entry: {}", path.display());
+    }
+    Ok(())
+}
+
+fn validate_destination(root: &Path, rel: &Path) -> Result<()> {
+    for ancestor in rel.ancestors() {
+        let path = root.join(ancestor);
+        ensure!(
+            !path.is_symlink(),
+            "Refusing symbolic link: {}",
+            path.display()
+        );
+        if path.try_exists()? {
+            ensure!(
+                if ancestor == rel {
+                    path.is_file()
+                } else {
+                    path.is_dir()
+                },
+                "Conflicting path: {}",
+                path.display()
+            );
+        }
+    }
+    Ok(())
+}
+
+fn stage_config(dir: &Path, source: &Path, language: Language) -> Result<tempfile::NamedTempFile> {
+    use std::io::Write;
+    use toml_edit::{DocumentMut, Item, Value};
+
+    let mut doc = if source.try_exists()? {
+        fs::read_to_string(source)?
+            .parse::<DocumentMut>()
+            .with_context(|| {
+                language
+                    .catalog()
+                    .installer_invalid_config(source.display())
+            })?
+    } else {
+        DocumentMut::new()
+    };
+
+    let index = i64::from(language.index());
+    let mut value = Value::from(index);
+    if let Some(previous) = doc.get(LANGUAGE_KEY) {
+        let old = previous
+            .as_value()
+            .context("Invalid intimacy.language setting")?;
+        *value.decor_mut() = old.decor().clone();
+    }
+    doc[LANGUAGE_KEY] = Item::Value(value);
+    let mut staged = tempfile::NamedTempFile::new_in(dir)?;
+    write!(staged, "{doc}")?;
+    Ok(staged)
+}

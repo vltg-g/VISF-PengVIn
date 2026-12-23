@@ -3,6 +3,7 @@
 //! No installed game or runner file is ever rewritten.
 use crate::strangers::{self, CAPACITY, SLOT_TEX};
 use std::{
+    ffi::OsString,
     fs::{self, File},
     io::{self, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
@@ -299,6 +300,82 @@ fn substitute(table: &Table, input: &Request) -> Option<Request> {
     })
 }
 
+const UI_ARCHIVE: &str = "data/ttdb/ui/ttdb_ui.ttpf";
+
+fn run_game_dir(args: impl IntoIterator<Item = OsString>) -> Option<PathBuf> {
+    let mut args = args.into_iter().skip(1).take_while(|arg| arg != "--");
+    args.find(|arg| arg.eq_ignore_ascii_case("run"))?;
+    let exe = PathBuf::from(args.next()?);
+    if !exe.file_name()?.eq_ignore_ascii_case("game_scarlett_master.exe") {
+        return None;
+    }
+    Some(exe.parent()?.to_owned())
+}
+
+fn game_dir_line(text: &str) -> Option<&str> {
+    text.trim_start_matches('\u{feff}')
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(|line| line.trim_matches('"'))
+        .filter(|line| !line.is_empty())
+}
+
+fn dir_with_ui(dir: &Path) -> Option<PathBuf> {
+    let dir = if dir.as_os_str().is_empty() { Path::new(".") } else { dir };
+    let dir = std::path::absolute(dir).ok()?;
+    dir.join(UI_ARCHIVE).is_file().then_some(dir)
+}
+
+fn launcher_ui_dir(bin: &Path) -> Option<PathBuf> {
+    let home = bin.parent().filter(|_| {
+        bin.file_name().is_some_and(|name| name.eq_ignore_ascii_case("bin"))
+    });
+    home.into_iter().chain([bin]).find_map(|dir| {
+        fs::read_to_string(dir.join("game-dir.txt"))
+            .ok()
+            .and_then(|text| dir_with_ui(&dir.join(game_dir_line(&text)?)))
+            .or_else(|| {
+                let cfg = fs::read_to_string(dir.join("launcher-config.json")).ok()?;
+                let game = crate::keybinds::extract_json_str_field(&cfg, "gameDir")?;
+                let game = game.trim();
+                if game.is_empty() { return None }
+                dir_with_ui(&dir.join(game))
+            })
+    })
+}
+
+#[cfg(not(windows))]
+fn pengvin_game_dir(config_home: &Path) -> Option<PathBuf> {
+    let config_dir = config_home.join("PengVIn");
+    let text = fs::read_to_string(config_dir.join("config.toml")).ok()?;
+    let config = toml_edit::Document::parse(&text).ok()?;
+    let game = config.get("game")?.as_str()?.trim();
+    if game.is_empty() { return None }
+    dir_with_ui(&config_dir.join(game))
+}
+
+pub fn find_phone_game_dir(title_dir: Option<&Path>) -> Result<PathBuf, String> {
+    let dir = title_dir.filter(|p| p.is_absolute()).and_then(dir_with_ui)
+        .or_else(|| run_game_dir(std::env::args_os()).as_deref().and_then(dir_with_ui))
+        .or_else(|| {
+            let dir = std::env::var_os("LARP_GAME_DIR").filter(|p| !p.is_empty())?;
+            dir_with_ui(Path::new(&dir))
+        })
+        .or_else(|| launcher_ui_dir(std::env::current_exe().ok()?.parent()?));
+    #[cfg(not(windows))]
+    let dir = dir.or_else(|| {
+        let config_home = std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+            .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))?;
+        pengvin_game_dir(&config_home)
+    });
+    let dir = dir.ok_or("phone UI archive unavailable in the game directory or launcher configuration")?;
+    tracing::info!(path = %dir.join(UI_ARCHIVE).display(), "intimacy/strangers: located phone UI archive");
+    Ok(dir)
+}
+
 fn is_ui(path: &str) -> bool {
     let path = path.replace('/', "\\").to_ascii_lowercase();
     let path = path
@@ -323,7 +400,7 @@ pub fn find_strangers_portrait_probe(title_dir: &Path) -> Result<StrangersPortra
     if !title_dir.is_absolute() {
         return Err("PengVIn did not provide an absolute title directory".to_owned());
     }
-    let archive = title_dir.join("data/ttdb/ui/ttdb_ui.ttpf");
+    let archive = title_dir.join(UI_ARCHIVE);
     let archive_len = fs::metadata(&archive).map_err(|err| format!("UI archive unavailable: {err}"))?.len();
     let target = index(&archive)
         .and_then(|table| table.into_iter().find(|chunk| chunk.slot == CAPACITY))
@@ -355,7 +432,7 @@ impl StrangersArt {
         if !title.is_absolute() {
             return Err("missing absolute title directory".into());
         }
-        let path = title.join("data/ttdb/ui/ttdb_ui.ttpf");
+        let path = title.join(UI_ARCHIVE);
         let archive_len = fs::metadata(&path).map_err(|e| e.to_string())?.len();
         let table = index(&path).ok_or("unrecognized Strangers UI archive")?;
         Ok(Self { archive_len, table })
@@ -452,17 +529,7 @@ pub fn install(base: usize) {
 }
 
 fn try_install(base: usize) -> Result<(), String> {
-    let dir = std::env::var_os("LARP_GAME_DIR")
-        .filter(|p| !p.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::current_exe().ok()?.parent().and_then(|p| {
-                let cfg = fs::read_to_string(p.join("launcher-config.json")).ok()?;
-                crate::keybinds::extract_json_str_field(&cfg, "gameDir").map(PathBuf::from)
-            })
-        })
-        .ok_or("game folder unavailable")?;
-    let path = dir.join(r"data\ttdb\ui\ttdb_ui.ttpf");
+    let path = find_phone_game_dir(None)?.join(UI_ARCHIVE);
     let table = index(&path).ok_or("unrecognized UI texture layout")?;
     // The same supported title build and base are required by the VISF hooks.
     // Verify the original import name and its bound provider before installing.
@@ -631,6 +698,42 @@ unsafe extern "win64" fn enqueue_request(this: usize, request: *const Request) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn run_uses_only_the_launcher_target() {
+        let exe = Path::new("games").join("Мои игры").join("GAME_SCARLETT_MASTER.EXE");
+        let args = ["runner".into(), "run".into(), exe.clone().into_os_string(), "--".into(), "-skipToIIS".into()];
+        assert_eq!(run_game_dir(args).as_deref(), exe.parent());
+        assert!(run_game_dir(["runner", "--", "run", "game_scarlett_master.exe"].map(OsString::from)).is_none());
+        assert!(run_game_dir(["runner", "run", "--", "game_scarlett_master.exe"].map(OsString::from)).is_none());
+        assert!(run_game_dir(["runner", "run", "other.exe"].map(OsString::from)).is_none());
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn launcher_fallbacks_require_an_existing_archive() {
+        let root = std::env::temp_dir().join(format!("visf-phone-discovery-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let bin = root.join("bin");
+        let game = root.join("My Games");
+        let archive = game.join(UI_ARCHIVE);
+        let config = root.join("PengVIn");
+        fs::create_dir_all(&bin).unwrap();
+        fs::create_dir_all(&config).unwrap();
+        fs::create_dir_all(archive.parent().unwrap()).unwrap();
+        fs::write(&archive, []).unwrap();
+        fs::write(root.join("game-dir.txt"), "\u{feff}# launcher\r\n\r\n  \"Missing\"  \r\n").unwrap();
+        fs::write(bin.join("launcher-config.json"), r#"{"gameDir": "../My Games"}"#).unwrap();
+        fs::write(config.join("config.toml"), "game = '../My Games'\n").unwrap();
+        assert_eq!(launcher_ui_dir(&bin).unwrap().canonicalize().unwrap(), game);
+        assert_eq!(pengvin_game_dir(&root).unwrap().canonicalize().unwrap(), game);
+        fs::write(root.join("game-dir.txt"), "\u{feff}# launcher\r\n  \"My Games\"  \r\n").unwrap();
+        assert_eq!(launcher_ui_dir(&bin), Some(game));
+        fs::remove_file(archive).unwrap();
+        assert!(launcher_ui_dir(&bin).is_none());
+        assert!(pengvin_game_dir(&root).is_none());
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn restrict_to_ui_archive() {
         assert!(is_ui(r"G:\.\data\ttdb\ui\ttdb_ui.ttpf"));

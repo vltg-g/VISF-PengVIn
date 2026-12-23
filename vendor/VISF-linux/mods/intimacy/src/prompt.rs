@@ -9,6 +9,7 @@
 //! `F`/`E`/`B`/`MOUSE3`, default keyboard, Xbox, or PlayStation DualSense) works natively.
 //! Disjoint unique IDs (`0xBEBE_5201..0xBEBE_5202`) avoid any collision with vanilla prompts or `mod-burglary`.
 
+use crate::locale::tr;
 use std::ffi::CString;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -484,7 +485,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_SPEND_TIME,
             PRIMARY_Y_HASHES,
-            "Spędź czas z Mandy",
+            tr().prompt_spend_time_with_mandy,
             Some(0),
         );
         mgr.slots[1].ptr = create_and_register_slot(
@@ -492,7 +493,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_SEND_HOME,
             SECONDARY_X_HASHES,
-            "Odeślij Mandy do domu",
+            tr().prompt_send_mandy_home,
             Some(1),
         );
         mgr.slots[2].ptr = create_and_register_slot(
@@ -500,7 +501,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_PHONE_BOOK,
             PHONE_ACCEPT_HASHES,
-            "Napisz, żeby się umówić",
+            tr().prompt_text_to_book,
             None,
         );
         mgr.slots[3].ptr = create_and_register_slot(
@@ -508,7 +509,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_FURNITURE,
             PRIMARY_Y_HASHES,
-            "Przejdź do łóżka z Mandy",
+            tr().prompt_use_bed_with_mandy,
             None,
         );
         mgr.slots[4].ptr = create_and_register_slot(
@@ -516,7 +517,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_CAR_PRIMARY,
             SECONDARY_X_HASHES,
-            "Usiądź z Mandy z przodu",
+            tr().prompt_use_front_seat_with_mandy,
             None,
         );
         mgr.slots[5].ptr = create_and_register_slot(
@@ -524,7 +525,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_CAR_SECONDARY,
             CAR_SECONDARY_B_HASHES,
-            "Usiądź z Mandy z tyłu",
+            tr().prompt_use_backseat_with_mandy,
             None,
         );
         mgr.slots[6].ptr = create_and_register_slot(
@@ -532,7 +533,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_ESCORT_PRIMARY,
             PRIMARY_Y_HASHES,
-            "Dance on Pole",
+            tr().escort_dance_on_pole,
             Some(0),
         );
         mgr.slots[7].ptr = create_and_register_slot(
@@ -540,7 +541,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_ESCORT_SECONDARY,
             SECONDARY_X_HASHES,
-            "Strip / Restore Outfit",
+            tr().prompt_strip_restore_outfit,
             Some(1),
         );
         mgr.slots[8].ptr = create_and_register_slot(
@@ -548,7 +549,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_ESCORT_CANCEL,
             CAR_SECONDARY_B_HASHES,
-            "Stop Dancing",
+            tr().escort_stop_dancing,
             Some(2),
         );
         mgr.slots[9].ptr = create_and_register_slot(
@@ -556,7 +557,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_FLIRT,
             PRIMARY_Y_HASHES,
-            "Flirt",
+            tr().flirt_prompt,
             None,
         );
     }

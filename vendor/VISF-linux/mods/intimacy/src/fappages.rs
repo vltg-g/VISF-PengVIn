@@ -20,6 +20,8 @@
 //!   dispatching the real in-game `fr1` stripper ped via `bootycall::request_start_companion` with her
 //!   exact skin-tone-matched nipples, areolas, and whitelisted `FEM_GENITALS`!
 
+use crate::locale::tr;
+use std::sync::LazyLock;
 use std::cell::UnsafeCell;
 use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, AtomicU64, AtomicUsize, Ordering};
@@ -67,11 +69,11 @@ pub enum ClientRequestKind {
 }
 
 impl ClientRequestKind {
-    pub const fn short_label(self) -> &'static str {
+    pub fn short_label(self) -> &'static str {
         match self {
-            Self::PoleShow => "Prywatny taniec na rurze",
-            Self::LapDance => "Taniec na kolanach na kanapie",
-            Self::FullVip => "Pełny pakiet VIP u ciebie",
+            Self::PoleShow => tr().fappages_private_pole_show,
+            Self::LapDance => tr().fappages_private_couch_lap_dance,
+            Self::FullVip => tr().fappages_full_vip_incall,
         }
     }
 }
@@ -94,11 +96,11 @@ impl LuciaListingTier {
         }
     }
 
-    pub const fn status_label(self) -> &'static str {
+    pub fn status_label(self) -> &'static str {
         match self {
-            Self::Standard => "AKTYWNE — Stawki standardowe ($250-$450)",
-            Self::VipHighRoller => "AKTYWNE — Stawki dla VIP-ów ($400-$750)",
-            Self::Paused => "WSTRZYMANE — Ogłoszenie niewidoczne",
+            Self::Standard => tr().fappages_status_standard,
+            Self::VipHighRoller => tr().fappages_status_vip,
+            Self::Paused => tr().fappages_status_paused,
         }
     }
 }
@@ -193,7 +195,7 @@ impl FappagesAd {
     }
 }
 
-pub const FAPPAGES_ADS: [FappagesAd; AD_COUNT] = [
+pub static FAPPAGES_ADS: LazyLock<[FappagesAd; AD_COUNT]> = LazyLock::new(|| [
     // [0] SPONSORED TOP AD — Pricilla Pace (Jack of Hearts, Light Caucasian, cs_pricilla_pace)
     FappagesAd {
         display_name: "Pricilla Pace",
@@ -205,15 +207,15 @@ pub const FAPPAGES_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: PORTRAIT_PRICILLA,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_JACK_OF_HEARTS_POS,
-        pickup_area_name: "The Jack of Hearts w Crosstown",
+        pickup_area_name: tr().fappages_pricilla_pace_pickup_area_name,
         nude_profile: FemaleNudeProfile::stripper(NIP_LIGHT_CAU, AREO_PRICILLA, 0, ITEM_GENITALS_LIGHT_CAU),
-        headline_cstr: c"ZARABIAM NAJWIĘCEJ!! PRICILLA PACE - 25 (Crosstown) 100% PRAWDZIWE FOTKI",
-        subtitle_cstr: c"Jack of Hearts  |  $300/godz.  |  U mnie i z dojazdem  |  Profil zweryfikowany",
-        body_cstr: c"~g~[REZERWUJ - $300] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANIE DO TOWARZYSTWA >> CROSSTOWN~s~~n~~n~Hej, przystojniaku ;) Tu Pricilla — #1 na liście najlepiej zarabiających w Jack of Hearts (@PriscillaKilla637). Masz dość fałszywych profili i cudzych fotek? U mnie 100% PRAWDZIWE ZDJĘCIA, kabaretki, pończochy i zero pośpiechu.~n~~n~~y~STAWKA:~s~ $300 za pełną godzinę | Przyjadę do ciebie ALBO odbierz mnie spod Jack of Hearts.~n~~n~~r~ZASADY:~s~ TYLKO SMS — ŻADNYCH ZASTRZEŻONYCH NUMERÓW ANI GLIN. TYLKO ZDECYDOWANI PANOWIE.",
-        chat_opening_cstr: c"Hej, przystojniaku ;) Widziałam, że oglądałeś moje wyróżnione ogłoszenie na Fappages. Mam do ciebie wpaść czy odbierzesz mnie spod Jack of Hearts?",
-        chat_resp_cstr: c"Rezerwuj: Pricilla Pace ($300) — spotkajmy się!",
-        chat_reply_crib_cstr: c"Mmm, nic więcej nie mów, skarbie. Już do ciebie jadę ;)",
-        chat_reply_club_cstr: c"Jasne ;) Czekam przed Jack of Hearts w Crosstown. Jestem gotowa.",
+        headline_cstr: tr().fappages_pricilla_pace_headline,
+        subtitle_cstr: tr().fappages_pricilla_pace_subtitle,
+        body_cstr: tr().fappages_pricilla_pace_body,
+        chat_opening_cstr: tr().fappages_pricilla_pace_chat_opening,
+        chat_resp_cstr: tr().fappages_pricilla_pace_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_pricilla_pace_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_pricilla_pace_chat_reply_club,
     },
     // [1] MonaLi$a (Jack of Hearts, Deep Brown/Black, cs_monalisa)
     FappagesAd {
@@ -226,15 +228,15 @@ pub const FAPPAGES_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: PORTRAIT_MONALISA,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_JACK_OF_HEARTS_POS,
-        pickup_area_name: "The Jack of Hearts w Crosstown",
+        pickup_area_name: tr().fappages_monali_a_pickup_area_name,
         nude_profile: FemaleNudeProfile::stripper(NIP_DEEP_BROWN, AREO_DEEP_A, 0, ITEM_GENITALS_DEEP_BROWN),
-        headline_cstr: c"MONALI$A - 26 (Crosstown) KOSZĘ KASĘ * NOCNA PROMOCJA",
-        subtitle_cstr: c"Jack of Hearts  |  $250/godz.  |  Dojazd / odbiór  |  Tylko SMS",
-        body_cstr: c"~g~[REZERWUJ - $250] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANIE DO TOWARZYSTWA >> CROSSTOWN~s~~n~~n~Jestem gwiazdą Seduction Saturdays w Jack of Hearts. Teraz przyjmuję też prywatne rezerwacje po godzinach. Pełne kształty, jedwabny gorset i obsługa VIP od chwili, gdy przekroczę twój próg.~n~~n~~y~PREZENT:~s~ $250/godz. — Przelew przez Cash App albo banknoty na szafce nocnej.~n~~n~~r~TYLKO SMS:~s~ Nie marnuj mojego czasu, nie bawię się w gierki.",
-        chat_opening_cstr: c"Hej, skarbie, tu MonaLi$a z Fappages ;) Chcesz mnie dziś mieć tylko dla siebie?",
-        chat_resp_cstr: c"Rezerwuj: MonaLi$a ($250) — spotkajmy się!",
-        chat_reply_crib_cstr: c"Już do ciebie jadę, skarbie. Nie zamykaj drzwi na klucz ;)",
-        chat_reply_club_cstr: c"Podjedź pod Jack of Hearts, a ja od razu wskoczę do auta ;)",
+        headline_cstr: tr().fappages_monali_a_headline,
+        subtitle_cstr: tr().fappages_monali_a_subtitle,
+        body_cstr: tr().fappages_monali_a_body,
+        chat_opening_cstr: tr().fappages_monali_a_chat_opening,
+        chat_resp_cstr: tr().fappages_monali_a_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_monali_a_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_monali_a_chat_reply_club,
     },
     // [2] Vicki (Delights Cabaret, Tanned Caucasian, cs_vicki — live-verified genitals!)
     FappagesAd {
@@ -247,15 +249,15 @@ pub const FAPPAGES_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: PORTRAIT_VICKI,
         badge_tex_id: TEX_CONTACT_VICKI,
         pickup_pos: CLUB_DELIGHTS_POS,
-        pickup_area_name: "Delights Cabaret w Port Gellhorn",
+        pickup_area_name: tr().fappages_vicki_pickup_area_name,
         nude_profile: FemaleNudeProfile::stripper(NIP_VICKI, AREO_VICKI, STAGE_SKIN_VICKI, ITEM_GENITALS_VICKI_TAN),
-        headline_cstr: c"VICKI - 24 (Port Gellhorn) NIEZAPOMNIANE WRAŻENIA!! TYLKO DZIŚ",
-        subtitle_cstr: c"Delights Cabaret  |  $200/godz.  |  U mnie i z dojazdem  |  Profil zweryfikowany",
-        body_cstr: c"~g~[REZERWUJ - $200] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES LEONIDA >> PANIE DO TOWARZYSTWA >> PORT GELLHORN~s~~n~~n~Hejka, tu Vicki z Delights Cabaret (@VickiSings)! Dziś wcześnie schodzę ze sceny i mam ochotę zaszaleć. Złota opalenizna, dziki charakter i słowo daję, że bez rurki bawię się jeszcze lepiej niż na niej.~n~~n~~y~STAWKA:~s~ $200/godz. | Chętnie do ciebie przyjadę albo spotkamy się przed Delights.~n~~n~~r~BEZ DRAMATÓW — REZERWACJE SMS-EM!~s~",
-        chat_opening_cstr: c"Hej, słodziaku! Tu Vicki z Fappages i Delights Cabaret ;) Gotowy na niezapomniane wrażenia?",
-        chat_resp_cstr: c"Rezerwuj: Vicki ($200) — spotkajmy się!",
-        chat_reply_crib_cstr: c"No pewnie! Zaraz u ciebie będę ;)",
-        chat_reply_club_cstr: c"Super! Odbierz mnie sprzed Delights Cabaret w Port Gellhorn.",
+        headline_cstr: tr().fappages_vicki_headline,
+        subtitle_cstr: tr().fappages_vicki_subtitle,
+        body_cstr: tr().fappages_vicki_body,
+        chat_opening_cstr: tr().fappages_vicki_chat_opening,
+        chat_resp_cstr: tr().fappages_vicki_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_vicki_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_vicki_chat_reply_club,
     },
     // [3] Lexi Campbell (Jack of Hearts, Deep Brown/Black, cs_lexy_campbell)
     FappagesAd {
@@ -268,15 +270,15 @@ pub const FAPPAGES_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: PORTRAIT_LEXI,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_JACK_OF_HEARTS_POS,
-        pickup_area_name: "The Jack of Hearts w Crosstown",
+        pickup_area_name: tr().fappages_lexi_campbell_pickup_area_name,
         nude_profile: FemaleNudeProfile::stripper(NIP_DEEP_BROWN, AREO_DEEP_A, 0, ITEM_GENITALS_DEEP_BROWN),
-        headline_cstr: c"FLEXY LEXY - 23 (Crosstown) MEGA GIBKA * PRYWATNY POKAZ",
-        subtitle_cstr: c"Jack of Hearts  |  $250/godz.  |  Sprawdzone zdjęcia  |  Wolna od zaraz",
-        body_cstr: c"~g~[REZERWUJ - $250] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANIE DO TOWARZYSTWA >> CROSSTOWN~s~~n~~n~Nie bez powodu mówią na mnie @FlexyLexy_80085 ;) Trenowałam gimnastykę, noszę kozaki za kolano i uwielbiam próbować wszystkich możliwych pozycji.~n~~n~~y~STAWKA:~s~ $250/godz. | Wolna OD ZARAZ. Dojadę albo odbierz mnie w Crosstown.~n~~n~~r~TYLKO SMS — PISZ, JEŚLI JESTEŚ ZDECYDOWANY!~s~",
-        chat_opening_cstr: c"Heeej ;) Tu Lexi z Fappages! Masz dziś ochotę na odrobinę gimnastyki?",
-        chat_resp_cstr: c"Rezerwuj: Lexi Campbell ($250) — spotkajmy się!",
-        chat_reply_crib_cstr: c"Hurra! Już pędzę prosto do ciebie, skarbie ;)",
-        chat_reply_club_cstr: c"Zgarnij mnie spod Jack of Hearts, już stoję przed wejściem!",
+        headline_cstr: tr().fappages_lexi_campbell_headline,
+        subtitle_cstr: tr().fappages_lexi_campbell_subtitle,
+        body_cstr: tr().fappages_lexi_campbell_body,
+        chat_opening_cstr: tr().fappages_lexi_campbell_chat_opening,
+        chat_resp_cstr: tr().fappages_lexi_campbell_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_lexi_campbell_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_lexi_campbell_chat_reply_club,
     },
     // [4] Zaria "RI RI" Luckett (Jack of Hearts, Deep Brown/Black, cs_zaria_luckett)
     FappagesAd {
@@ -289,15 +291,15 @@ pub const FAPPAGES_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: PORTRAIT_ZARIA,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_JACK_OF_HEARTS_POS,
-        pickup_area_name: "The Jack of Hearts w Crosstown",
+        pickup_area_name: tr().fappages_zaria_pickup_area_name,
         nude_profile: FemaleNudeProfile::stripper(NIP_DEEP_BROWN, AREO_DEEP_B, 0, ITEM_GENITALS_DEEP_BROWN),
-        headline_cstr: c"ZARIA 'RI RI' - 24 (Crosstown) PRYWATNIE DLA VIP-ÓW * BEZ POŚPIECHU",
-        subtitle_cstr: c"Jack of Hearts  |  $225/godz.  |  U mnie i z dojazdem  |  Nowe ogłoszenie",
-        body_cstr: c"~g~[REZERWUJ - $225] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANIE DO TOWARZYSTWA >> CROSSTOWN~s~~n~~n~Tu Ri Ri — właśnie skończyłam nocną zmianę w Jack of Hearts i dalej mnie nosi. Zadbana, dyskretna, pachnę wanilią i złymi decyzjami.~n~~n~~y~STAWKA:~s~ $225/godz. | Przyjadę do ciebie albo odbierz mnie w Crosstown.~n~~n~~r~TYLKO DYSKRETNI PANOWIE — REZERWACJE SMS-EM.~s~",
-        chat_opening_cstr: c"Co tam, skarbie? Tu Ri Ri z Fappages ;) Nadal szukasz towarzystwa?",
-        chat_resp_cstr: c"Rezerwuj: Zaria ($225) — spotkajmy się!",
-        chat_reply_crib_cstr: c"Nic więcej nie mów, już podjeżdżam pod twój dom ;)",
-        chat_reply_club_cstr: c"Spotkajmy się przed Jack of Hearts i ruszamy.",
+        headline_cstr: tr().fappages_zaria_headline,
+        subtitle_cstr: tr().fappages_zaria_subtitle,
+        body_cstr: tr().fappages_zaria_body,
+        chat_opening_cstr: tr().fappages_zaria_chat_opening,
+        chat_resp_cstr: tr().fappages_zaria_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_zaria_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_zaria_chat_reply_club,
     },
     // [5] Vanessa (Jack of Hearts, Olive/Latina, cs_vanessa)
     FappagesAd {
@@ -310,15 +312,15 @@ pub const FAPPAGES_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: PORTRAIT_VANESSA,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_JACK_OF_HEARTS_POS,
-        pickup_area_name: "The Jack of Hearts w Crosstown",
+        pickup_area_name: tr().fappages_vanessa_pickup_area_name,
         nude_profile: FemaleNudeProfile::stripper(NIP_OLIVE_LATINA, AREO_WARM, 0, ITEM_GENITALS_OLIVE_LATINA),
-        headline_cstr: c"OGNISTA LATYNOSKA VANESSA - 23 (Crosstown) 100% PRAWDZIWA * GORĄCA",
-        subtitle_cstr: c"Jack of Hearts  |  $225/godz.  |  Latynoska  |  Wolna od zaraz",
-        body_cstr: c"~g~[REZERWUJ - $225] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANIE DO TOWARZYSTWA >> CROSSTOWN~s~~n~~n~Hola papi ;) Tu Vanessa — urodziłam się i wychowałam w Vice City. Obcisła mini, szpilki i w pełni naturalne krągłości. Zero fochów, 100% czułości jak z własną dziewczyną.~n~~n~~y~STAWKA:~s~ $225/godz. | Wyślij mi adres albo zgarnij mnie spod Jack of Hearts.~n~~n~~r~BEZ ZASTRZEŻONYCH NUMERÓW — TYLKO SMS!~s~",
-        chat_opening_cstr: c"Hola papi ;) Tu Vanessa z Fappages! Wpaść cię rozgrzać?",
-        chat_resp_cstr: c"Rezerwuj: Vanessa ($225) — spotkajmy się!",
-        chat_reply_crib_cstr: c"Sí, papi ;) Już jadę prosto do ciebie!",
-        chat_reply_club_cstr: c"Odbierz mnie spod Jack of Hearts, papi ;)",
+        headline_cstr: tr().fappages_vanessa_headline,
+        subtitle_cstr: tr().fappages_vanessa_subtitle,
+        body_cstr: tr().fappages_vanessa_body,
+        chat_opening_cstr: tr().fappages_vanessa_chat_opening,
+        chat_resp_cstr: tr().fappages_vanessa_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_vanessa_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_vanessa_chat_reply_club,
     },
     // [6] Jada Watts (Jack of Hearts, Deep Brown/Black, cs_jada_watts)
     FappagesAd {
@@ -331,15 +333,15 @@ pub const FAPPAGES_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: PORTRAIT_JADA,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_JACK_OF_HEARTS_POS,
-        pickup_area_name: "The Jack of Hearts w Crosstown",
+        pickup_area_name: tr().fappages_jada_watts_pickup_area_name,
         nude_profile: FemaleNudeProfile::stripper(NIP_DEEP_BROWN, AREO_DEEP_A, 0, ITEM_GENITALS_DEEP_BROWN),
-        headline_cstr: c"JADA WATTS - 22 (Crosstown) MŁODA I DZIKA * PÓŹNĄ NOCĄ",
-        subtitle_cstr: c"Jack of Hearts  |  $200/godz.  |  Dojazd / odbiór  |  Profil zweryfikowany",
-        body_cstr: c"~g~[REZERWUJ - $200] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANIE DO TOWARZYSTWA >> CROSSTOWN~s~~n~~n~Dopiero zaczynam na Fappages! Tu Jada z Jack of Hearts — pełna energii, skora do żartów i zawsze chętna na dobrą zabawę po pracy.~n~~n~~y~STAWKA:~s~ $200/godz. | Dojadę pod twój dom albo odbierz mnie w Crosstown.~n~~n~~r~OKAŻ SZACUNEK — REZERWACJE SMS-EM.~s~",
-        chat_opening_cstr: c"Hej! Tu Jada z Fappages ;) Masz ochotę na nocne szaleństwa?",
-        chat_resp_cstr: c"Rezerwuj: Jada Watts ($200) — spotkajmy się!",
-        chat_reply_crib_cstr: c"Już do ciebie jadę! Do zobaczenia za chwilę ;)",
-        chat_reply_club_cstr: c"Stoję przed Jack of Hearts, zgarnij mnie!",
+        headline_cstr: tr().fappages_jada_watts_headline,
+        subtitle_cstr: tr().fappages_jada_watts_subtitle,
+        body_cstr: tr().fappages_jada_watts_body,
+        chat_opening_cstr: tr().fappages_jada_watts_chat_opening,
+        chat_resp_cstr: tr().fappages_jada_watts_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_jada_watts_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_jada_watts_chat_reply_club,
     },
     // [7] Malena (Jack of Hearts — Fair/Asian stage dancer, hc_stripper_joh_head_fr1_asi_005_m)
     FappagesAd {
@@ -352,15 +354,15 @@ pub const FAPPAGES_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: PORTRAIT_MALENA,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_JACK_OF_HEARTS_POS,
-        pickup_area_name: "The Jack of Hearts w Crosstown",
+        pickup_area_name: tr().fappages_malena_pickup_area_name,
         nude_profile: FemaleNudeProfile::stripper(NIP_FAIR_ASIAN, AREO_WARM, 0, ITEM_GENITALS_FAIR_ASIAN),
-        headline_cstr: c"EGZOTYCZNA PIĘKNOŚĆ Z AZJI MALENA - 23 (Crosstown) LALECZKA VIP",
-        subtitle_cstr: c"Jack of Hearts  |  $275/godz.  |  Drobna i słodka  |  Tylko SMS",
-        body_cstr: c"~g~[REZERWUJ - $275] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANIE DO TOWARZYSTWA >> CROSSTOWN~s~~n~~n~Jedwabista skóra, drobna figura i prywatne tańce, których nie zapomnisz. Dziś schodzę z głównej sceny Jack of Hearts tylko dla wybranych VIP-ów.~n~~n~~y~STAWKA:~s~ $275/godz. | Dojadę albo odbierz mnie w Crosstown.~n~~n~~r~100% PRAWDZIWA — TYLKO SMS, BEZ GIEREK.~s~",
-        chat_opening_cstr: c"Cześć, skarbie ;) Tu Malena z Fappages! Gotowy na prywatną sesję VIP?",
-        chat_resp_cstr: c"Rezerwuj: Malena ($275) — spotkajmy się!",
-        chat_reply_crib_cstr: c"Już do ciebie jadę, skarbie ;)",
-        chat_reply_club_cstr: c"Odbierz mnie spod Jack of Hearts, czekam na ciebie!",
+        headline_cstr: tr().fappages_malena_headline,
+        subtitle_cstr: tr().fappages_malena_subtitle,
+        body_cstr: tr().fappages_malena_body,
+        chat_opening_cstr: tr().fappages_malena_chat_opening,
+        chat_resp_cstr: tr().fappages_malena_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_malena_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_malena_chat_reply_club,
     },
     // [8] Nicole (Delights Cabaret — Light Caucasian stage dancer, hc_stripper_delights_head_fr1_cau_000)
     FappagesAd {
@@ -373,15 +375,15 @@ pub const FAPPAGES_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: PORTRAIT_NICOLE,
         badge_tex_id: TEX_CONTACT_NICOLE,
         pickup_pos: CLUB_DELIGHTS_POS,
-        pickup_area_name: "Delights Cabaret w Port Gellhorn",
+        pickup_area_name: tr().fappages_nicole_pickup_area_name,
         nude_profile: FemaleNudeProfile::stripper(NIP_LIGHT_CAU, AREO_VICKI, 0, ITEM_GENITALS_LIGHT_CAU),
-        headline_cstr: c"NICOLE - 25 (Port Gellhorn) DZIEWCZYNA Z SĄSIEDZTWA * PO GODZINACH",
-        subtitle_cstr: c"Delights Cabaret  |  $180/godz.  |  Najlepsza cena  |  Wolna od zaraz",
-        body_cstr: c"~g~[REZERWUJ - $180] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES LEONIDA >> PANIE DO TOWARZYSTWA >> PORT GELLHORN~s~~n~~n~Słodka buzia, niegrzeczne myśli ;) Tańczę w Delights Cabaret i chętnie się dziś odprężę w towarzystwie fajnego faceta. Najlepsze ceny w całym stanie Leonida i zero zerkania na zegarek.~n~~n~~y~STAWKA:~s~ $180/godz. | Przyjadę do ciebie albo spotkajmy się pod Delights.~n~~n~~r~TYLKO SMS — TYLKO ZDECYDOWANI FACECI!~s~",
-        chat_opening_cstr: c"Hej! Tu Nicole z Fappages ;) Widziałam, że kliknąłeś moje ogłoszenie. Spotkamy się?",
-        chat_resp_cstr: c"Rezerwuj: Nicole ($180) — spotkajmy się!",
-        chat_reply_crib_cstr: c"Już do ciebie jadę! Do zobaczenia za parę minut ;)",
-        chat_reply_club_cstr: c"Zgarnij mnie spod Delights Cabaret w Port Gellhorn!",
+        headline_cstr: tr().fappages_nicole_headline,
+        subtitle_cstr: tr().fappages_nicole_subtitle,
+        body_cstr: tr().fappages_nicole_body,
+        chat_opening_cstr: tr().fappages_nicole_chat_opening,
+        chat_resp_cstr: tr().fappages_nicole_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_nicole_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_nicole_chat_reply_club,
     },
     // [9] Serena (NINE1NINE — Olive/Latina stage dancer, hc_stripper_nine1nine_head_fr1_lat_007)
     FappagesAd {
@@ -394,17 +396,17 @@ pub const FAPPAGES_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: PORTRAIT_SERENA,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_NINE1NINE_POS,
-        pickup_area_name: "NINE1NINE w Downtown Vice City",
+        pickup_area_name: tr().fappages_serena_pickup_area_name,
         nude_profile: FemaleNudeProfile::stripper(NIP_OLIVE_LATINA, AREO_WARM, 0, ITEM_GENITALS_OLIVE_LATINA),
-        headline_cstr: c"MODELKA VIP Z NINE1NINE SERENA - 24 (Downtown) TOWARZYSTWO Z KLASĄ",
-        subtitle_cstr: c"NINE1NINE  |  $350/godz.  |  VIP w Downtown  |  Profil zweryfikowany",
-        body_cstr: c"~g~[REZERWUJ - $350] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANIE DO TOWARZYSTWA >> DOWNTOWN~s~~n~~n~Najlepsza w Downtown, prosto z NINE1NINE. Zjawiskowa Latynoska dla panów, którzy cenią klasę w towarzystwie i totalne zepsucie sam na sam.~n~~n~~y~PREZENT:~s~ $350/godz. | Przyjadę do ciebie ALBO odbierz mnie spod NINE1NINE w Downtown.~n~~n~~r~TYLKO PANOWIE Z GRUBYM PORTFELEM — REZERWACJE SMS-EM.~s~",
-        chat_opening_cstr: c"Hej, skarbie ;) Tu Serena z NINE1NINE i Fappages. Gotowy na noc w luksusie?",
-        chat_resp_cstr: c"Rezerwuj: Serena ($350) — spotkajmy się!",
-        chat_reply_crib_cstr: c"Kierowca właśnie podwozi mnie do ciebie, skarbie ;)",
-        chat_reply_club_cstr: c"Podjedź pod NINE1NINE w Downtown, zaraz wyjdę.",
+        headline_cstr: tr().fappages_serena_headline,
+        subtitle_cstr: tr().fappages_serena_subtitle,
+        body_cstr: tr().fappages_serena_body,
+        chat_opening_cstr: tr().fappages_serena_chat_opening,
+        chat_resp_cstr: tr().fappages_serena_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_serena_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_serena_chat_reply_club,
     },
-];
+]);
 
 // =================================================================================================
 // Lucia's 10-Man Fappages Men's Edition Roster (Real the Xbox title `mr1` Male Strippers & Club VIPs)
@@ -422,7 +424,7 @@ const TEX_MALE_JUICY: u64 = 0x8354_75D2_46C0_D639; // contact_jalen
 const TEX_MALE_TIPDOLLAZ: u64 = 0x9C05_25B9_1669_3BEA; // contact_tyrone
 const TEX_MALE_ROCCO: u64 = 0xAAE0_F496_7225_2FDD; // contact_vinny
 
-pub const FAPPAGES_MALE_ADS: [FappagesAd; AD_COUNT] = [
+pub static FAPPAGES_MALE_ADS: LazyLock<[FappagesAd; AD_COUNT]> = LazyLock::new(|| [
     // [0] Mario — `cs_mario_the_dancer` (`mr1_lat`, 11 outfits, canonical male stripper)
     FappagesAd {
         display_name: "Mario",
@@ -434,15 +436,15 @@ pub const FAPPAGES_MALE_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_MARIO,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_NINE1NINE_POS,
-        pickup_area_name: "NINE1NINE w Downtown Vice City",
+        pickup_area_name: tr().fappages_mario_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"*** TANCERZ MARIO *** GWIAZDA NINE1NINE - LATYNOSKI OGIER",
-        subtitle_cstr: c"NINE1NINE  |  $250/godz.  |  U mnie i z dojazdem  |  Profil zweryfikowany",
-        body_cstr: c"~g~[REZERWUJ - $250] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANOWIE >> DOWNTOWN~s~~n~~n~Latynoski tancerz #1 w Vice City, prosto z NINE1NINE. Prywatny taniec na kolanach, silne dłonie i wytrzymałość na całą noc dla pań, które wiedzą, czego chcą.~n~~n~~y~PREZENT:~s~ $250/godz. | Przyjadę do ciebie ALBO odbierz mnie spod NINE1NINE w Downtown.~n~~n~~r~TYLKO DLA PAŃ — REZERWACJE SMS-EM.~s~",
-        chat_opening_cstr: c"Hola mami ;) Tu Mario z NINE1NINE i Fappages. Chcesz dziś prywatny pokaz?",
-        chat_resp_cstr: c"Rezerwuj: Mario ($250) — wpadnij do mnie!",
-        chat_reply_crib_cstr: c"Już tylko łapię kurtkę, mami, i idę prosto do ciebie ;)",
-        chat_reply_club_cstr: c"Podjedź pod NINE1NINE w Downtown, od razu wskoczę do auta.",
+        headline_cstr: tr().fappages_mario_headline,
+        subtitle_cstr: tr().fappages_mario_subtitle,
+        body_cstr: tr().fappages_mario_body,
+        chat_opening_cstr: tr().fappages_mario_chat_opening,
+        chat_resp_cstr: tr().fappages_mario_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_mario_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_mario_chat_reply_club,
     },
     // [1] Lance — `cs_lance_the_dancer` (`mr1_cau`, canonical male stripper)
     FappagesAd {
@@ -455,15 +457,15 @@ pub const FAPPAGES_MALE_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_LANCE,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_NINE1NINE_POS,
-        pickup_area_name: "NINE1NINE w Downtown Vice City",
+        pickup_area_name: tr().fappages_lance_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"LANCE - 27 (Downtown) STRIPTIZER NA PRYWATNE WYSTĘPY",
-        subtitle_cstr: c"NINE1NINE  |  $225/godz.  |  Dojazd / odbiór  |  Profil zweryfikowany",
-        body_cstr: c"~g~[REZERWUJ - $225] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANOWIE >> DOWNTOWN~s~~n~~n~Tancerz VIP z NINE1NINE po godzinach. Jestem dobrze zbudowany i uważny. Chętnie wpadnę z prywatną wizytą w dowolne miejsce w stanie Leonida.~n~~n~~y~PREZENT:~s~ $225/godz. | Prosto do ciebie ALBO zgarnij mnie spod NINE1NINE.~n~~n~~r~TYLKO POWAŻNE PROPOZYCJE — TYLKO SMS.~s~",
-        chat_opening_cstr: c"Hej, piękna ;) Tu Lance z Fappages. Odprężymy się razem po moim występie?",
-        chat_resp_cstr: c"Rezerwuj: Lance ($225) — spotkajmy się!",
-        chat_reply_crib_cstr: c"Już idę prosto pod twoje drzwi, skarbie ;)",
-        chat_reply_club_cstr: c"Stoję przed NINE1NINE. Podjedź, jak będziesz gotowa.",
+        headline_cstr: tr().fappages_lance_headline,
+        subtitle_cstr: tr().fappages_lance_subtitle,
+        body_cstr: tr().fappages_lance_body,
+        chat_opening_cstr: tr().fappages_lance_chat_opening,
+        chat_resp_cstr: tr().fappages_lance_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_lance_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_lance_chat_reply_club,
     },
     // [2] Lucky — `cs_lucky_the_dancer` (`mr1_lat`, 5 outfits, canonical male stripper)
     FappagesAd {
@@ -476,15 +478,15 @@ pub const FAPPAGES_MALE_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_LUCKY,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_DELIGHTS_POS,
-        pickup_area_name: "Delights Cabaret w Port Gellhorn",
+        pickup_area_name: tr().fappages_lucky_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"LUCKY - 25 (Port Gellhorn) TANCERZ Z DELIGHTS - BEZ POŚPIECHU",
-        subtitle_cstr: c"Delights Cabaret  |  $200/godz.  |  U mnie i z dojazdem  |  Profil zweryfikowany",
-        body_cstr: c"~g~[REZERWUJ - $200] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANOWIE >> PORT GELLHORN~s~~n~~n~Nie bez powodu wołają na mnie Lucky ;) Tańczę na głównej scenie Delights Cabaret. Powolne pieszczoty, zero pośpiechu i gwarantuję, że zabraknie ci tchu.~n~~n~~y~PREZENT:~s~ $200/godz. | Przyjadę do ciebie ALBO odbierz mnie spod Delights.~n~~n~~r~100% AUTENTYK — REZERWACJE SMS-EM.~s~",
-        chat_opening_cstr: c"Hej, mamacita ;) Tu Lucky z Delights i Fappages. Chcesz dziś mieć szczęście?",
-        chat_resp_cstr: c"Rezerwuj: Lucky ($200) — spędźmy razem trochę czasu!",
-        chat_reply_crib_cstr: c"Już jadę prosto do ciebie ;)",
-        chat_reply_club_cstr: c"Spotkajmy się przed Delights Cabaret, już stoję przy wejściu.",
+        headline_cstr: tr().fappages_lucky_headline,
+        subtitle_cstr: tr().fappages_lucky_subtitle,
+        body_cstr: tr().fappages_lucky_body,
+        chat_opening_cstr: tr().fappages_lucky_chat_opening,
+        chat_resp_cstr: tr().fappages_lucky_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_lucky_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_lucky_chat_reply_club,
     },
     // [3] Andre — `cs_hotel_playboy` (`mr1_asi`, 5 outfits)
     FappagesAd {
@@ -497,15 +499,15 @@ pub const FAPPAGES_MALE_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_ANDRE,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_SHORE_CLUB_POS,
-        pickup_area_name: "Shore Club w Vice City",
+        pickup_area_name: tr().fappages_andre_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"ANDRE - 28 (Shore Club) LUKSUSOWE HOTELE * PLAYBOY DO TOWARZYSTWA",
-        subtitle_cstr: c"Shore Club  |  $300/godz.  |  Towarzystwo VIP  |  Profil zweryfikowany",
-        body_cstr: c"~g~[REZERWUJ - $300] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANOWIE >> SHORE CLUB~s~~n~~n~Playboy z wyższych sfer Vice Beach i towarzysz VIP. Wśród ludzi oczaruję cię rozmową, sam na sam liczy się dla mnie tylko twoja przyjemność.~n~~n~~y~PREZENT:~s~ $300/godz. | Przyjadę do ciebie ALBO odbierz mnie spod Shore Club.~n~~n~~r~TYLKO DYSKRETNE PANIE — REZERWACJE SMS-EM.~s~",
-        chat_opening_cstr: c"Hej, piękna ;) Tu Andre z Shore Club i Fappages. Masz ochotę na noc w stylu VIP?",
-        chat_resp_cstr: c"Rezerwuj: Andre ($300) — spędź ze mną noc!",
-        chat_reply_crib_cstr: c"Już do ciebie jadę, nie zamykaj drzwi na klucz ;)",
-        chat_reply_club_cstr: c"Podjedź pod Shore Club, zaraz wyjdę.",
+        headline_cstr: tr().fappages_andre_headline,
+        subtitle_cstr: tr().fappages_andre_subtitle,
+        body_cstr: tr().fappages_andre_body,
+        chat_opening_cstr: tr().fappages_andre_chat_opening,
+        chat_resp_cstr: tr().fappages_andre_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_andre_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_andre_chat_reply_club,
     },
     // [4] John — `cs_naked_john` (`mr1_cau`, built-in `0xF0B4_20A0` male genitals)
     FappagesAd {
@@ -518,15 +520,15 @@ pub const FAPPAGES_MALE_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_JOHN,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_DELIGHTS_POS,
-        pickup_area_name: "Delights Cabaret w Port Gellhorn",
+        pickup_area_name: tr().fappages_john_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"DZIKI JOHN - 29 (Port Gellhorn) EKSHIBICJONISTA * PEŁNY SERWIS",
-        subtitle_cstr: c"Delights Cabaret  |  $150/godz.  |  Dojazd / odbiór  |  Nowe ogłoszenie",
-        body_cstr: c"~g~[REZERWUJ - $150] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANOWIE >> PORT GELLHORN~s~~n~~n~Bez wstydu, bez granic. Zrzucę z siebie wszystko, jak tylko przekroczę twój próg.~n~~n~~y~PREZENT:~s~ $150/godz. | Prosto do ciebie ALBO odbierz mnie spod Delights.~n~~n~~r~REZERWACJE SMS-EM.~s~",
-        chat_opening_cstr: c"Hej ;) Tu John z Fappages. Gotowa na zero ciuchów i zero ograniczeń?",
-        chat_resp_cstr: c"Rezerwuj: John ($150) — chodź tu!",
-        chat_reply_crib_cstr: c"Już idę do ciebie ;)",
-        chat_reply_club_cstr: c"Czekam przed Delights Cabaret, zgarnij mnie.",
+        headline_cstr: tr().fappages_john_headline,
+        subtitle_cstr: tr().fappages_john_subtitle,
+        body_cstr: tr().fappages_john_body,
+        chat_opening_cstr: tr().fappages_john_chat_opening,
+        chat_resp_cstr: tr().fappages_john_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_john_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_john_chat_reply_club,
     },
     // [5] Giorgio — `cs_giorgio_gallo` (`mr1_cau`, 22 outfits, built-in `0xF0B4_20A0` male genitals)
     FappagesAd {
@@ -539,15 +541,15 @@ pub const FAPPAGES_MALE_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_GIORGIO,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_SHORE_CLUB_POS,
-        pickup_area_name: "Shore Club w Vice City",
+        pickup_area_name: tr().fappages_giorgio_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"GIORGIO - 31 (Shore Club) WŁOSKI UWODZICIEL - NAMIĘTNE NOCE",
-        subtitle_cstr: c"Shore Club  |  $275/godz.  |  U mnie i z dojazdem  |  Profil zweryfikowany",
-        body_cstr: c"~g~[REZERWUJ - $275] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANOWIE >> SHORE CLUB~s~~n~~n~Włoski urok starej szkoły z nutką sprośności. Lubię się nie spieszyć i dbam o to, żebyś to ty doszła pierwsza.~n~~n~~y~PREZENT:~s~ $275/godz. | Przyjadę do ciebie ALBO odbierz mnie spod Shore Club.~n~~n~~r~TYLKO SMS.~s~",
-        chat_opening_cstr: c"Ciao bella ;) Tu Giorgio z Fappages. Gotowa, żebym cię rozpieścił?",
-        chat_resp_cstr: c"Rezerwuj: Giorgio ($275) — wpadnij do mnie!",
-        chat_reply_crib_cstr: c"Już idę prosto pod twoje drzwi, bella ;)",
-        chat_reply_club_cstr: c"Czekam na ciebie przed Shore Club.",
+        headline_cstr: tr().fappages_giorgio_headline,
+        subtitle_cstr: tr().fappages_giorgio_subtitle,
+        body_cstr: tr().fappages_giorgio_body,
+        chat_opening_cstr: tr().fappages_giorgio_chat_opening,
+        chat_resp_cstr: tr().fappages_giorgio_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_giorgio_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_giorgio_chat_reply_club,
     },
     // [6] Omar — `cs_omar_dawoud` (`mr1_tan`, 10 outfits, built-in `0x1D30_F999` male genitals)
     FappagesAd {
@@ -560,15 +562,15 @@ pub const FAPPAGES_MALE_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_OMAR,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_NINE1NINE_POS,
-        pickup_area_name: "NINE1NINE w Downtown Vice City",
+        pickup_area_name: tr().fappages_omar_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"OMAR - 28 (Downtown) WYSOKI, PRZYSTOJNY BRUNET DO TOWARZYSTWA VIP",
-        subtitle_cstr: c"NINE1NINE  |  $240/godz.  |  Dojazd / odbiór  |  Profil zweryfikowany",
-        body_cstr: c"~g~[REZERWUJ - $240] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANOWIE >> DOWNTOWN~s~~n~~n~Wysoki, charyzmatyczny, zawsze chętny na nocne spotkania w Downtown. Zero dramatów, czysta chemia.~n~~n~~y~PREZENT:~s~ $240/godz. | Przyjadę do ciebie ALBO odbierz mnie spod NINE1NINE.~n~~n~~r~DYSKRETNIE — REZERWACJE SMS-EM.~s~",
-        chat_opening_cstr: c"Hej, piękna ;) Tu Omar z Fappages. Masz wolną noc tylko dla nas?",
-        chat_resp_cstr: c"Rezerwuj: Omar ($240) — spotkajmy się!",
-        chat_reply_crib_cstr: c"Już do ciebie jadę ;)",
-        chat_reply_club_cstr: c"Zgarnij mnie spod NINE1NINE w Downtown.",
+        headline_cstr: tr().fappages_omar_headline,
+        subtitle_cstr: tr().fappages_omar_subtitle,
+        body_cstr: tr().fappages_omar_body,
+        chat_opening_cstr: tr().fappages_omar_chat_opening,
+        chat_resp_cstr: tr().fappages_omar_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_omar_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_omar_chat_reply_club,
     },
     // [7] Juicy — `cs_sweat_juicy` (`mr1_cau`, 5 outfits, built-in `0xF0B4_20A0` male genitals)
     FappagesAd {
@@ -581,15 +583,15 @@ pub const FAPPAGES_MALE_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_JUICY,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_JACK_OF_HEARTS_POS,
-        pickup_area_name: "The Jack of Hearts w Crosstown",
+        pickup_area_name: tr().fappages_juicy_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"SWEAT JUICY - 26 (Crosstown) IMPREZOWICZ NA CAŁĄ NOC",
-        subtitle_cstr: c"The Jack of Hearts  |  $175/godz.  |  Dojazd / odbiór  |  Nowe ogłoszenie",
-        body_cstr: c"~g~[REZERWUJ - $175] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANOWIE >> CROSSTOWN~s~~n~~n~Mnóstwo energii, zero zahamowań, mogę tak całą noc. Złap mnie przed Jack of Hearts albo zaproś prosto do siebie.~n~~n~~y~PREZENT:~s~ $175/godz. | Odbiór w Crosstown ALBO dojazd.~n~~n~~r~TYLKO SMS.~s~",
-        chat_opening_cstr: c"Siema, seksbombo ;) Tu Juicy z Fappages. Gotowa dziś zaszaleć?",
-        chat_resp_cstr: c"Rezerwuj: Juicy ($175) — wpadaj!",
-        chat_reply_crib_cstr: c"Właśnie podjeżdżam pod twój dom ;)",
-        chat_reply_club_cstr: c"Jestem przed Jack of Hearts w Crosstown, podjedź po mnie.",
+        headline_cstr: tr().fappages_juicy_headline,
+        subtitle_cstr: tr().fappages_juicy_subtitle,
+        body_cstr: tr().fappages_juicy_body,
+        chat_opening_cstr: tr().fappages_juicy_chat_opening,
+        chat_resp_cstr: tr().fappages_juicy_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_juicy_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_juicy_chat_reply_club,
     },
     // [8] TipDollaz — `cs_dj_tipdollaz` (`mr1_afr`, 8 outfits)
     FappagesAd {
@@ -602,15 +604,15 @@ pub const FAPPAGES_MALE_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_TIPDOLLAZ,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_JACK_OF_HEARTS_POS,
-        pickup_area_name: "The Jack of Hearts w Crosstown",
+        pickup_area_name: tr().fappages_tipdollaz_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"DJ TIPDOLLAZ - 29 (Crosstown) TOWARZYSTWO VIP PO GODZINACH",
-        subtitle_cstr: c"The Jack of Hearts  |  $325/godz.  |  After VIP  |  Profil zweryfikowany",
-        body_cstr: c"~g~[REZERWUJ - $325] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANOWIE >> CROSSTOWN~s~~n~~n~Klubowy DJ i specjalista od afterów dla VIP-ów. Kiedy wyłączam konsoletę, prawdziwa impreza zaczyna się u ciebie.~n~~n~~y~PREZENT:~s~ $325/godz. | Przyjadę do ciebie ALBO odbierz mnie spod Jack of Hearts.~n~~n~~r~TYLKO VIP — REZERWACJE SMS-EM.~s~",
-        chat_opening_cstr: c"Co tam, mała ;) Tu TipDollaz z Jack of Hearts. Gotowa na after?",
-        chat_resp_cstr: c"Rezerwuj: TipDollaz ($325) — wbijaj!",
-        chat_reply_crib_cstr: c"Właśnie odchodzę od konsolety i jadę prosto do ciebie ;)",
-        chat_reply_club_cstr: c"Zgarnij mnie spod Jack of Hearts w Crosstown.",
+        headline_cstr: tr().fappages_tipdollaz_headline,
+        subtitle_cstr: tr().fappages_tipdollaz_subtitle,
+        body_cstr: tr().fappages_tipdollaz_body,
+        chat_opening_cstr: tr().fappages_tipdollaz_chat_opening,
+        chat_resp_cstr: tr().fappages_tipdollaz_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_tipdollaz_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_tipdollaz_chat_reply_club,
     },
     // [9] Rocco — `cs_delights_bouncer` (`mr1_cau`, 2 outfits)
     FappagesAd {
@@ -623,17 +625,17 @@ pub const FAPPAGES_MALE_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_ROCCO,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: CLUB_DELIGHTS_POS,
-        pickup_area_name: "Delights Cabaret w Port Gellhorn",
+        pickup_area_name: tr().fappages_rocco_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"ROCCO - 33 (Port Gellhorn) WIELKI BRAMKARZ - OSTRO I OD RAZU",
-        subtitle_cstr: c"Delights Cabaret  |  $180/godz.  |  Dojazd / odbiór  |  Profil zweryfikowany",
-        body_cstr: c"~g~[REZERWUJ - $180] Naciśnij ~INPUT_CELLPHONE_SELECT~ (X / A / Enter), by umówić się SMS-em!~s~~n~~n~~b~FAPPAGES VICE CITY >> PANOWIE >> PORT GELLHORN~s~~n~~n~Szef ochrony Delights Cabaret po godzinach. Mam 6'3\" wzrostu i dość siły, żeby unieść cię i przycisnąć do ściany.~n~~n~~y~PREZENT:~s~ $180/godz. | Przyjadę do ciebie ALBO odbierz mnie spod Delights.~n~~n~~r~REZERWACJE SMS-EM.~s~",
-        chat_opening_cstr: c"Hej ;) Tu Rocco z Delights. Właśnie skończyłem zmianę. Masz ochotę na towarzystwo w rozmiarze XXL?",
-        chat_resp_cstr: c"Rezerwuj: Rocco ($180) — wpadnij do mnie!",
-        chat_reply_crib_cstr: c"Już idę prosto do ciebie ;)",
-        chat_reply_club_cstr: c"Stoję przed Delights Cabaret, podjedź.",
+        headline_cstr: tr().fappages_rocco_headline,
+        subtitle_cstr: tr().fappages_rocco_subtitle,
+        body_cstr: tr().fappages_rocco_body,
+        chat_opening_cstr: tr().fappages_rocco_chat_opening,
+        chat_resp_cstr: tr().fappages_rocco_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_rocco_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_rocco_chat_reply_club,
     },
-];
+]);
 
 const FAPPAGES_MALE_NUDE_PROFILES: [MaleNudeProfile; AD_COUNT] = [
     MaleNudeProfile::tan_latino(),  // [0] Mario
@@ -653,11 +655,11 @@ const FAPPAGES_MALE_NUDE_PROFILES: [MaleNudeProfile; AD_COUNT] = [
 // Row 0 = Lucia's Own Live Incall Listing; Rows 1..9 = 9 Verified Male Clients Requesting Lucia
 // =================================================================================================
 
-pub const FAPPAGES_LUCIA_CLIENT_ADS: [FappagesAd; AD_COUNT] = [
+pub static FAPPAGES_LUCIA_CLIENT_ADS: LazyLock<[FappagesAd; AD_COUNT]> = LazyLock::new(|| [
     // [0] HERO CARD — Lucia's Own Live Fappages Incall Listing (opens native listing tier modal!)
     FappagesAd {
-        display_name: "Moje ogłoszenie",
-        display_name_cstr: c"Moje ogłoszenie",
+        display_name: tr().fappages_my_listing,
+        display_name_cstr: tr().fappages_listing_name,
         club_name: "Crosstown Apartment",
         rate_usd: 0,
         model_key: 0,
@@ -665,11 +667,11 @@ pub const FAPPAGES_LUCIA_CLIENT_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_CONTACT_LUCIA_AVATAR,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: LUCIA_APARTMENT_POS,
-        pickup_area_name: "twoje mieszkanie w Crosstown",
+        pickup_area_name: tr().fappages_my_listing_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"OGŁOSZENIE AKTYWNE — LUCIA PRZYJMUJE U SIEBIE (STANDARD $250-$450)",
-        subtitle_cstr: c"AKTYWNE  |  Taniec na rurze, na kolanach i VIP  |  A — zarządzaj",
-        body_cstr: c"~g~[ZARZĄDZAJ OGŁOSZENIEM] Naciśnij ~INPUT_CELLPHONE_SELECT~ (A / Enter), by zmienić stawki lub wstrzymać ogłoszenie!~s~~n~~n~~b~FAPPAGES VICE CITY >> MOJE OGŁOSZENIE >> U MNIE~s~~n~~n~Twoje ogłoszenie o spotkaniach u ciebie jest ~g~AKTYWNE~s~. Przewiń w dół, żeby zobaczyć zgłoszenia od 9 zweryfikowanych klientów. Chcą prywatnego tańca na rurze (z napiwkami w banknotach 3D na żywo!), tańca na kolanach na kanapie lub pełnej sesji VIP.~n~~n~~y~JAK TO DZIAŁA:~s~ Otwórz dowolne zgłoszenie poniżej, przyjmij klienta na WhatUp!, wpuść go do mieszkania i zarabiaj prawdziwą kasę na rurze, na kanapie albo w łóżku!",
+        headline_cstr: tr().fappages_my_listing_headline,
+        subtitle_cstr: tr().fappages_my_listing_subtitle,
+        body_cstr: tr().fappages_my_listing_body,
         chat_opening_cstr: c"",
         chat_resp_cstr: c"",
         chat_reply_crib_cstr: c"",
@@ -686,15 +688,15 @@ pub const FAPPAGES_LUCIA_CLIENT_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_MARIO,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: LUCIA_APARTMENT_POS,
-        pickup_area_name: "twoje mieszkanie",
+        pickup_area_name: tr().fappages_mateo_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"MATEO (31) — PRYWATNY TANIEC NA RURZE U CIEBIE (+$250 + NAPIWKI)",
-        subtitle_cstr: c"Taniec na rurze  |  Płaci +$250 + napiwki w banknotach 3D  |  Gotowy od zaraz",
-        body_cstr: c"~g~[PRZYJMIJ KLIENTA — ZAROBISZ +$250 + NAPIWKI] Naciśnij ~INPUT_CELLPHONE_SELECT~ (A / Enter), by odpisać na WhatUp!~s~~n~~n~~b~ZGŁOSZENIE >> PRYWATNY TANIEC NA RURZE U CIEBIE~s~~n~~n~Widziałem twoje ogłoszenie na Fappages. Podobno masz w mieszkaniu w Crosstown prawdziwą rurę do striptizu. Przyniosę plik jednodolarówek, żeby obsypać cię nimi podczas tańca, i $250 w gotówce za pokaz (plus $250, jeśli potem masz ochotę na VIP).",
-        chat_opening_cstr: c"Hej, Lucia ;) Widziałem twoje ogłoszenie na Fappages! Mogę wpaść na prywatny taniec na rurze? Mam $250 w gotówce i plik banknotów na napiwki.",
-        chat_resp_cstr: c"Przyjmij: Mateo (+$250 + napiwki) — Wpadnij do mnie",
-        chat_reply_crib_cstr: c"Super ;) Już idę pod twoje drzwi, szykuj rurę!",
-        chat_reply_club_cstr: c"Jasne ;) Wracaj do mieszkania w Crosstown, spotkamy się pod drzwiami!",
+        headline_cstr: tr().fappages_mateo_headline,
+        subtitle_cstr: tr().fappages_mateo_subtitle,
+        body_cstr: tr().fappages_mateo_body,
+        chat_opening_cstr: tr().fappages_mateo_chat_opening,
+        chat_resp_cstr: tr().fappages_mateo_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_mateo_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_mateo_chat_reply_club,
     },
     // [2] Devon — Private Couch Lap Dance ($300 Std / $475 VIP)
     FappagesAd {
@@ -707,15 +709,15 @@ pub const FAPPAGES_LUCIA_CLIENT_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_JUICY,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: LUCIA_APARTMENT_POS,
-        pickup_area_name: "twoje mieszkanie",
+        pickup_area_name: tr().fappages_devon_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"DEVON (29) — TANIEC NA KOLANACH NA KANAPIE (+$300 + OPCJA VIP)",
-        subtitle_cstr: c"Taniec na kolanach  |  Płaci +$300 (+$250 za VIP)  |  Zweryfikowany",
-        body_cstr: c"~g~[PRZYJMIJ KLIENTA — ZAROBISZ +$300] Naciśnij ~INPUT_CELLPHONE_SELECT~ (A / Enter), by odpisać na WhatUp!~s~~n~~n~~b~ZGŁOSZENIE >> PRYWATNY TANIEC NA KOLANACH U CIEBIE~s~~n~~n~Właśnie skończyłem długą zmianę w Vice City i nie mam ochoty przepychać się po klubach. Zatańczysz mi na kolanach u siebie na kanapie, 1 na 1? Mam $300 w gotówce i dorzucę $250, jeśli zechcesz przejść na pełny pakiet VIP.",
-        chat_opening_cstr: c"Hej, piękna ;) Widziałem twoje ogłoszenie na Fappages. Zatańczysz mi na kolanach u siebie na kanapie za $300?",
-        chat_resp_cstr: c"Przyjmij: Devon (+$300) — Wpadnij do mnie",
-        chat_reply_crib_cstr: c"Już idę do ciebie z kasą ;)",
-        chat_reply_club_cstr: c"Brzmi dobrze ;) Wracaj do domu, zaraz podjadę.",
+        headline_cstr: tr().fappages_devon_headline,
+        subtitle_cstr: tr().fappages_devon_subtitle,
+        body_cstr: tr().fappages_devon_body,
+        chat_opening_cstr: tr().fappages_devon_chat_opening,
+        chat_resp_cstr: tr().fappages_devon_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_devon_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_devon_chat_reply_club,
     },
     // [3] Andre — Full VIP Incall ($450 Std / $750 VIP)
     FappagesAd {
@@ -728,15 +730,15 @@ pub const FAPPAGES_LUCIA_CLIENT_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_ANDRE,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: LUCIA_APARTMENT_POS,
-        pickup_area_name: "twoje mieszkanie",
+        pickup_area_name: tr().fappages_client_andre_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"ANDRE (28) — HOJNY KLIENT, PEŁNY PAKIET VIP U CIEBIE (+$450 GOTÓWKĄ)",
-        subtitle_cstr: c"Pełny pakiet VIP  |  Płaci +$450 gotówką  |  Dyskretny i hojny",
-        body_cstr: c"~g~[PRZYJMIJ KLIENTA — ZAROBISZ +$450] Naciśnij ~INPUT_CELLPHONE_SELECT~ (A / Enter), by odpisać na WhatUp!~s~~n~~n~~b~ZGŁOSZENIE >> PEŁNY PAKIET VIP U CIEBIE~s~~n~~n~Przyjechałem z Vice Beach i szukam dyskretnego spotkania z pełnym pakietem VIP u ciebie. Jestem zadbany, szanuję kobiety i płacę $450 gotówką z góry (plus napiwki, jeśli na rozgrzewkę zatańczysz na rurze).",
-        chat_opening_cstr: c"Hej, Lucia ;) Tu Andre z Fappages. Masz czas na dyskretne spotkanie u siebie z pełnym pakietem VIP? Płacę $450 gotówką.",
-        chat_resp_cstr: c"Przyjmij: Andre (+$450) — Wpadnij do mnie",
-        chat_reply_crib_cstr: c"Idealnie ;) Już idę prosto pod twoje drzwi.",
-        chat_reply_club_cstr: c"Świetnie, wracaj do mieszkania, tam się spotkamy.",
+        headline_cstr: tr().fappages_client_andre_headline,
+        subtitle_cstr: tr().fappages_client_andre_subtitle,
+        body_cstr: tr().fappages_client_andre_body,
+        chat_opening_cstr: tr().fappages_client_andre_chat_opening,
+        chat_resp_cstr: tr().fappages_client_andre_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_client_andre_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_client_andre_chat_reply_club,
     },
     // [4] Luke — Private Pole Show ($275 Std / $425 VIP)
     FappagesAd {
@@ -749,15 +751,15 @@ pub const FAPPAGES_LUCIA_CLIENT_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_JOHN,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: LUCIA_APARTMENT_POS,
-        pickup_area_name: "twoje mieszkanie",
+        pickup_area_name: tr().fappages_luke_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"LUKE (33) — STRIPTIZ I DESZCZ BANKNOTÓW (+$275 + NAPIWKI)",
-        subtitle_cstr: c"Taniec na rurze  |  Płaci +$275 + napiwki w banknotach 3D  |  Zweryfikowany",
-        body_cstr: c"~g~[PRZYJMIJ KLIENTA — ZAROBISZ +$275 + NAPIWKI] Naciśnij ~INPUT_CELLPHONE_SELECT~ (A / Enter), by odpisać na WhatUp!~s~~n~~n~~b~ZGŁOSZENIE >> PRYWATNY TANIEC NA RURZE U CIEBIE~s~~n~~n~Zobaczyłem twój profil na Fappages i musiałem napisać. Marzy mi się prywatny striptiz i taniec na rurze w twoim salonie. Przyniosę banknoty, żeby cię nimi obsypać, gdy będziesz się rozbierać, plus $275 za sam pokaz.",
-        chat_opening_cstr: c"Hej ;) Tu Luke z Fappages! Masz może czas na prywatny striptiz na rurze u siebie? $275 plus napiwki.",
-        chat_resp_cstr: c"Przyjmij: Luke (+$275 + napiwki) — Wpadnij do mnie",
-        chat_reply_crib_cstr: c"Super! Już idę prosto pod twoje drzwi ;)",
-        chat_reply_club_cstr: c"Pewnie! Wracaj do mieszkania, spotkamy się przed wejściem.",
+        headline_cstr: tr().fappages_luke_headline,
+        subtitle_cstr: tr().fappages_luke_subtitle,
+        body_cstr: tr().fappages_luke_body,
+        chat_opening_cstr: tr().fappages_luke_chat_opening,
+        chat_resp_cstr: tr().fappages_luke_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_luke_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_luke_chat_reply_club,
     },
     // [5] Giorgio — Full VIP Incall ($425 Std / $700 VIP) — `cs_giorgio_gallo` (verified `mr1_cau`)
     FappagesAd {
@@ -770,15 +772,15 @@ pub const FAPPAGES_LUCIA_CLIENT_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_GIORGIO,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: LUCIA_APARTMENT_POS,
-        pickup_area_name: "twoje mieszkanie",
+        pickup_area_name: tr().fappages_client_giorgio_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"GIORGIO (36) — LUKSUSOWA SESJA VIP (+$425 GOTÓWKĄ)",
-        subtitle_cstr: c"Pełny pakiet VIP  |  Płaci +$425 gotówką  |  Stały klient",
-        body_cstr: c"~g~[PRZYJMIJ KLIENTA — ZAROBISZ +$425] Naciśnij ~INPUT_CELLPHONE_SELECT~ (A / Enter), by odpisać na WhatUp!~s~~n~~n~~b~ZGŁOSZENIE >> PEŁNY PAKIET VIP U CIEBIE~s~~n~~n~Importer z Vice Beach szuka pełnej godziny sam na sam u ciebie. Sypialnia, kanapa czy kuchenny blat? Ty wybierasz. Czeka na ciebie $425 w nowiutkich banknotach.",
-        chat_opening_cstr: c"Ciao bella ;) Tu Giorgio z Fappages. Mogę zarezerwować pełną godzinę VIP u ciebie w mieszkaniu? $425 gotówką.",
-        chat_resp_cstr: c"Przyjmij: Giorgio (+$425) — Wpadnij do mnie",
-        chat_reply_crib_cstr: c"Magnifico ;) Już idę do twojego mieszkania.",
-        chat_reply_club_cstr: c"Perfetto, wracaj do mieszkania, zobaczymy się przy wejściu.",
+        headline_cstr: tr().fappages_client_giorgio_headline,
+        subtitle_cstr: tr().fappages_client_giorgio_subtitle,
+        body_cstr: tr().fappages_client_giorgio_body,
+        chat_opening_cstr: tr().fappages_client_giorgio_chat_opening,
+        chat_resp_cstr: tr().fappages_client_giorgio_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_client_giorgio_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_client_giorgio_chat_reply_club,
     },
     // [6] Omar — Private Couch Lap Dance ($325 Std / $500 VIP) — `cs_omar_dawoud` (verified `mr1_tan`)
     FappagesAd {
@@ -791,15 +793,15 @@ pub const FAPPAGES_LUCIA_CLIENT_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_OMAR,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: LUCIA_APARTMENT_POS,
-        pickup_area_name: "twoje mieszkanie",
+        pickup_area_name: tr().fappages_client_omar_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"OMAR (34) — TANIEC NA KOLANACH DLA WŁAŚCICIELA JACHTU (+$325 + OPCJA VIP)",
-        subtitle_cstr: c"Taniec na kolanach  |  Płaci +$325 (+$250 za VIP)  |  Zweryfikowany",
-        body_cstr: c"~g~[PRZYJMIJ KLIENTA — ZAROBISZ +$325] Naciśnij ~INPUT_CELLPHONE_SELECT~ (A / Enter), by odpisać na WhatUp!~s~~n~~n~~b~ZGŁOSZENIE >> PRYWATNY TANIEC NA KOLANACH U CIEBIE~s~~n~~n~Właśnie zacumowałem w Bayside Marina i zobaczyłem twoje ogłoszenie. Mam ochotę na prywatny taniec VIP na kolanach u ciebie na kanapie. Daję $325 gotówką z góry i chętnie dopłacę $250, jeśli posuniemy się dalej.",
-        chat_opening_cstr: c"Hej, habibi ;) Tu Omar z Fappages. Masz czas na prywatny taniec na kolanach u siebie? Płacę $325 gotówką.",
-        chat_resp_cstr: c"Przyjmij: Omar (+$325) — Wpadnij do mnie",
-        chat_reply_crib_cstr: c"Już idę prosto do ciebie ;)",
-        chat_reply_club_cstr: c"Umowa stoi. Wracaj do domu, zaraz tam będę.",
+        headline_cstr: tr().fappages_client_omar_headline,
+        subtitle_cstr: tr().fappages_client_omar_subtitle,
+        body_cstr: tr().fappages_client_omar_body,
+        chat_opening_cstr: tr().fappages_client_omar_chat_opening,
+        chat_resp_cstr: tr().fappages_client_omar_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_client_omar_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_client_omar_chat_reply_club,
     },
     // [7] TipDollaz — Private Pole Show ($300 Std / $450 VIP)
     FappagesAd {
@@ -812,15 +814,15 @@ pub const FAPPAGES_LUCIA_CLIENT_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_TIPDOLLAZ,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: LUCIA_APARTMENT_POS,
-        pickup_area_name: "twoje mieszkanie",
+        pickup_area_name: tr().fappages_client_tipdollaz_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"TIPDOLLAZ (30) — TANIEC NA RURZE DLA HOJNEGO DJ-A (+$300 + DUŻE NAPIWKI)",
-        subtitle_cstr: c"Taniec na rurze  |  Płaci +$300 + duże napiwki 3D  |  DJ VIP",
-        body_cstr: c"~g~[PRZYJMIJ KLIENTA — ZAROBISZ +$300 + NAPIWKI] Naciśnij ~INPUT_CELLPHONE_SELECT~ (A / Enter), by odpisać na WhatUp!~s~~n~~n~~b~ZGŁOSZENIE >> PRYWATNY TANIEC NA RURZE U CIEBIE~s~~n~~n~Nie bez powodu mówią na mnie TipDollaz. Widziałem, jak tańczyłaś w Jack of Hearts, a potem trafiłem na twoje ogłoszenie na Fappages. Daj mi wpaść i popatrzeć, jak tańczysz na rurze u siebie, a zasypię ci podłogę banknotami. $300 plus napiwki bez przerwy.",
-        chat_opening_cstr: c"Jooo, Lucia ;) Tu TipDollaz z Fappages! Wpadnę i obsypię cię kasą, jak zatańczysz na rurze u siebie. $300 plus grube napiwki.",
-        chat_resp_cstr: c"Przyjmij: TipDollaz (+$300 + napiwki) — Wpadnij do mnie",
-        chat_reply_crib_cstr: c"Już podjeżdżam ze świeżutkim plikiem banknotów ;)",
-        chat_reply_club_cstr: c"Dobra, stoi. Wracaj do mieszkania, już jadę.",
+        headline_cstr: tr().fappages_client_tipdollaz_headline,
+        subtitle_cstr: tr().fappages_client_tipdollaz_subtitle,
+        body_cstr: tr().fappages_client_tipdollaz_body,
+        chat_opening_cstr: tr().fappages_client_tipdollaz_chat_opening,
+        chat_resp_cstr: tr().fappages_client_tipdollaz_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_client_tipdollaz_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_client_tipdollaz_chat_reply_club,
     },
     // [8] Rafa — Full VIP Incall ($400 Std / $650 VIP)
     FappagesAd {
@@ -833,15 +835,15 @@ pub const FAPPAGES_LUCIA_CLIENT_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_LUCKY,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: LUCIA_APARTMENT_POS,
-        pickup_area_name: "twoje mieszkanie",
+        pickup_area_name: tr().fappages_rafa_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"RAFA (27) — NOCNA WIZYTA U CIEBIE, PEŁNY PAKIET VIP (+$400 GOTÓWKĄ)",
-        subtitle_cstr: c"Pełny pakiet VIP  |  Płaci +$400 gotówką  |  Gotowy od zaraz",
-        body_cstr: c"~g~[PRZYJMIJ KLIENTA — ZAROBISZ +$400] Naciśnij ~INPUT_CELLPHONE_SELECT~ (A / Enter), by odpisać na WhatUp!~s~~n~~n~~b~ZGŁOSZENIE >> PEŁNY PAKIET VIP U CIEBIE~s~~n~~n~Widziałem twoje ogłoszenie na Fappages i akurat jestem w okolicy. Chętnie wpadnę na pełną sesję VIP w sypialni albo na kanapie. Mam przy sobie $400 w gotówce.",
-        chat_opening_cstr: c"Hej, mami ;) Tu Rafa z Fappages. Mogę wpaść do ciebie na pełną sesję VIP? Mam $400 w gotówce.",
-        chat_resp_cstr: c"Przyjmij: Rafa (+$400) — Wpadnij do mnie",
-        chat_reply_crib_cstr: c"Nic więcej nie mów, mami, już idę do ciebie ;)",
-        chat_reply_club_cstr: c"Jasne, wracaj do mieszkania, spotkamy się pod drzwiami.",
+        headline_cstr: tr().fappages_rafa_headline,
+        subtitle_cstr: tr().fappages_rafa_subtitle,
+        body_cstr: tr().fappages_rafa_body,
+        chat_opening_cstr: tr().fappages_rafa_chat_opening,
+        chat_resp_cstr: tr().fappages_rafa_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_rafa_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_rafa_chat_reply_club,
     },
     // [9] Nico — Private Couch Lap Dance ($275 Std / $450 VIP)
     FappagesAd {
@@ -854,17 +856,17 @@ pub const FAPPAGES_LUCIA_CLIENT_ADS: [FappagesAd; AD_COUNT] = [
         portrait_tex_id: TEX_MALE_LANCE,
         badge_tex_id: TEX_APP_ICON_DATING_SMALL,
         pickup_pos: LUCIA_APARTMENT_POS,
-        pickup_area_name: "twoje mieszkanie",
+        pickup_area_name: tr().fappages_nico_pickup_area_name,
         nude_profile: FemaleNudeProfile::lucia_default(),
-        headline_cstr: c"NICO (26) — PRYWATNY TANIEC NA KOLANACH U CIEBIE (+$275 + OPCJA VIP)",
-        subtitle_cstr: c"Taniec na kolanach  |  Płaci +$275 (+$250 za VIP)  |  Zweryfikowany",
-        body_cstr: c"~g~[PRZYJMIJ KLIENTA — ZAROBISZ +$275] Naciśnij ~INPUT_CELLPHONE_SELECT~ (A / Enter), by odpisać na WhatUp!~s~~n~~n~~b~ZGŁOSZENIE >> PRYWATNY TANIEC NA KOLANACH U CIEBIE~s~~n~~n~Pierwszy raz umawiam się przez Fappages. Marzy mi się spokojny taniec na kolanach u ciebie na kanapie ($275 gotówką), a jak się rozgrzejemy, chętnie dopłacę do pełnego pakietu VIP (+$250).",
-        chat_opening_cstr: c"Hej, Lucia ;) Tu Nico z Fappages. Mogę wpaść do ciebie na prywatny taniec na kolanach? Mam $275 w gotówce.",
-        chat_resp_cstr: c"Przyjmij: Nico (+$275) — Wpadnij do mnie",
-        chat_reply_crib_cstr: c"Super, już idę prosto do twojego mieszkania ;)",
-        chat_reply_club_cstr: c"Ekstra! Wracaj do mieszkania, spotkamy się przed wejściem.",
+        headline_cstr: tr().fappages_nico_headline,
+        subtitle_cstr: tr().fappages_nico_subtitle,
+        body_cstr: tr().fappages_nico_body,
+        chat_opening_cstr: tr().fappages_nico_chat_opening,
+        chat_resp_cstr: tr().fappages_nico_chat_resp,
+        chat_reply_crib_cstr: tr().fappages_nico_chat_reply_crib,
+        chat_reply_club_cstr: tr().fappages_nico_chat_reply_club,
     },
-];
+]);
 
 const FAPPAGES_LUCIA_CLIENT_PROFILES: [MaleNudeProfile; AD_COUNT] = [
     MaleNudeProfile::tan_latino(),  // [0] Hero card (unused)
@@ -1633,7 +1635,7 @@ const _: () = {
 
 // --- Static instances ---
 
-const fn init_ads_data() -> [AdItemData; AD_COUNT] {
+fn init_ads_data() -> [AdItemData; AD_COUNT] {
     let mut out = [AdItemData {
         unique_id: 0,
         header_text: 0,
@@ -1657,7 +1659,7 @@ const fn init_ads_data() -> [AdItemData; AD_COUNT] {
     out
 }
 
-static ROOT_DATA: SyncCell<FappagesRootData> = SyncCell::new(FappagesRootData {
+static ROOT_DATA: LazyLock<SyncCell<FappagesRootData>> = LazyLock::new(|| SyncCell::new(FappagesRootData {
     home_tile: HomeTileData {
         cellphone_app_id: FAPPAGES_APP_ID,
         is_app_enabled: 1,
@@ -1683,7 +1685,7 @@ static ROOT_DATA: SyncCell<FappagesRootData> = SyncCell::new(FappagesRootData {
         articles_list: DynamicListStorage { raw: [0u8; 0x138] },
     },
     ads: init_ads_data(),
-});
+}));
 
 static DYNAMIC_LIST_VTABLE_CLONE: SyncCell<[usize; 24]> = SyncCell::new([0usize; 24]);
 
@@ -1874,14 +1876,14 @@ pub fn active_ad_book_prompt_label() -> Option<String> {
     let idx = ACTIVE_AD_IDX.load(Ordering::Acquire).clamp(0, (AD_COUNT - 1) as i32) as usize;
     if is_lucia_client_mode_active() {
         if idx == 0 {
-            return Some("Zarządzaj ogłoszeniem".to_owned());
+            return Some(tr().fappages_manage_my_escort_listing.to_owned());
         }
         let ad = &active_ads()[idx];
         let rate = effective_ad_rate(idx);
-        return Some(format!("Przyjmij: {} (+${})", ad.display_name, rate));
+        return Some(tr().fappages_accept(ad.display_name, rate));
     }
     let ad = &active_ads()[idx];
-    Some(format!("Umów się SMS-em: {} (${})", ad.display_name, ad.rate_usd))
+    Some(tr().fappages_text_to_book(ad.display_name, ad.rate_usd))
 }
 
 fn sync_roster_for_protagonist(is_lucia: bool) {
@@ -1896,19 +1898,19 @@ fn sync_roster_for_protagonist(is_lucia: bool) {
         if client_mode && i == 0 {
             let (hl, sub, body): (&'static CStr, &'static CStr, &'static CStr) = match tier {
                 LuciaListingTier::Standard => (
-                    c"OGŁOSZENIE AKTYWNE — LUCIA PRZYJMUJE U SIEBIE (STANDARD $250-$450)",
-                    c"AKTYWNE  |  Taniec na rurze, na kolanach i VIP  |  A — zarządzaj",
+                    tr().fappages_my_listing_headline,
+                    tr().fappages_my_listing_subtitle,
                     ad.body_cstr,
                 ),
                 LuciaListingTier::VipHighRoller => (
-                    c"OGŁOSZENIE AKTYWNE — LUCIA PRZYJMUJE VIP-ÓW U SIEBIE ($400-$750)",
-                    c"AKTYWNE (STAWKI VIP)  |  Hojni klienci  |  A — zarządzaj",
-                    c"~g~[ZARZĄDZAJ OGŁOSZENIEM] Naciśnij ~INPUT_CELLPHONE_SELECT~ (A / Enter), by zmienić stawki lub wstrzymać ogłoszenie!~s~~n~~n~~b~FAPPAGES VICE CITY >> MOJE OGŁOSZENIE >> VIP U MNIE~s~~n~~n~Twoje ogłoszenie ~y~DLA HOJNYCH VIP-ÓW~s~ jest ~g~AKTYWNE~s~! Wszyscy klienci z 9 zgłoszeń poniżej oferują wyższe stawki ($400-$750 + napiwki w banknotach 3D).~n~~n~~y~JAK TO DZIAŁA:~s~ Wybierz klienta poniżej, przyjmij go na WhatUp!, wpuść do mieszkania i zarabiaj prawdziwą kasę na rurze, na kanapie albo w łóżku!",
+                    tr().fappages_vip_title,
+                    tr().fappages_vip_subtitle,
+                    tr().fappages_vip_body,
                 ),
                 LuciaListingTier::Paused => (
-                    c"OGŁOSZENIE WSTRZYMANE — LUCIA PRZYJMUJE U SIEBIE (OFFLINE)",
-                    c"WSTRZYMANE  |  Powiadomienia wyłączone  |  A — wznów",
-                    c"~y~[WZNÓW] Naciśnij ~INPUT_CELLPHONE_SELECT~ (A / Enter), by ponownie opublikować ogłoszenie!~s~~n~~n~~b~FAPPAGES VICE CITY >> MOJE OGŁOSZENIE >> WSTRZYMANE~s~~n~~n~Twoje ogłoszenie na Fappages jest ~r~WSTRZYMANE~s~, więc nie będziesz dostawać losowych powiadomień od klientów. Nadal możesz przeglądać i przyjmować zgłoszenia poniżej. Naciśnij A, by wznowić ogłoszenie!",
+                    tr().fappages_paused_title,
+                    tr().fappages_paused_subtitle,
+                    tr().fappages_paused_body,
                 ),
             };
             bbc_mods::pause_entries::set_label(TXT_AD_HEADLINE_BASE + idx, Some(hl));
@@ -1917,33 +1919,19 @@ fn sync_roster_for_protagonist(is_lucia: bool) {
         } else if client_mode && tier == LuciaListingTier::VipHighRoller {
             let rate = effective_ad_rate(i);
             let kind = FAPPAGES_LUCIA_CLIENT_KINDS[i];
-            if let Ok(hl) = std::ffi::CString::new(format!(
-                "{} — {} (+${rate} VIP{})",
-                ad.display_name.to_uppercase(),
-                kind.short_label().to_uppercase(),
-                if kind == ClientRequestKind::PoleShow { " + NAPIWKI" } else { "" }
-            )) {
+            if let Ok(hl) = std::ffi::CString::new(tr().fappages_vip_headline(ad.display_name.to_uppercase(), kind.short_label().to_uppercase(), rate, if kind == ClientRequestKind::PoleShow { tr().fappages_tips } else { "" })) {
                 bbc_mods::pause_entries::set_label(TXT_AD_HEADLINE_BASE + idx, Some(Box::leak(hl.into_boxed_c_str())));
             }
-            if let Ok(sub) = std::ffi::CString::new(format!(
-                "VIP: {}  |  Płaci +${rate} gotówką  |  Gotowy od zaraz",
-                kind.short_label()
-            )) {
+            if let Ok(sub) = std::ffi::CString::new(tr().fappages_vip_summary(kind.short_label(), rate)) {
                 bbc_mods::pause_entries::set_label(TXT_AD_SUBTITLE_BASE + idx, Some(Box::leak(sub.into_boxed_c_str())));
             }
-            if let Ok(body) = std::ffi::CString::new(format!(
-                "~g~[PRZYJMIJ KLIENTA VIP — ZAROBISZ +${rate}] Naciśnij ~INPUT_CELLPHONE_SELECT~ (A / Enter), by odpisać na WhatUp!~s~~n~~n~~b~ZGŁOSZENIE OD HOJNEGO VIP-A >> {}~s~~n~~n~{} widział twoje ogłoszenie VIP na Fappages i może od razu wpaść do twojego mieszkania. Usługa: {}. Zapłata: ~g~+${rate} gotówką~s~{}.",
-                kind.short_label().to_uppercase(),
-                ad.display_name,
-                kind.short_label(),
-                if kind == ClientRequestKind::PoleShow {
-                    " plus napiwki w banknotach 3D podczas tańca na rurze (i +$250 za przejście na pełny pakiet VIP)"
+            if let Ok(body) = std::ffi::CString::new(tr().fappages_vip_details(rate, kind.short_label().to_uppercase(), ad.display_name, kind.short_label(), if kind == ClientRequestKind::PoleShow {
+                    tr().fappages_pole_bonus
                 } else if kind == ClientRequestKind::LapDance {
-                    " (i +$250 za przejście na pełny pakiet VIP)"
+                    tr().fappages_lap_bonus
                 } else {
-                    " prosto do twojego portfela po spotkaniu"
-                }
-            )) {
+                    tr().fappages_payout
+                })) {
                 bbc_mods::pause_entries::set_label(TXT_AD_BODY_BASE + idx, Some(Box::leak(body.into_boxed_c_str())));
             }
         } else {
@@ -1962,25 +1950,25 @@ fn sync_roster_for_protagonist(is_lucia: bool) {
 
 /// Registers all static Fappages Backpage classifieds text labels via `bbc_mods::pause_entries`.
 pub fn register_labels() {
-    bbc_mods::pause_entries::set_label(TXT_FAPPAGES_APP_NAME, Some(c"Fappages"));
-    bbc_mods::pause_entries::set_label(TXT_FAPPAGES_BACK, Some(c"Wstecz"));
+    bbc_mods::pause_entries::set_label(TXT_FAPPAGES_APP_NAME, Some(tr().fappages_app_name));
+    bbc_mods::pause_entries::set_label(TXT_FAPPAGES_BACK, Some(tr().phone_back));
     sync_roster_for_protagonist(is_lucia_mode());
 }
 
 fn apply_stock_news_overrides(enable: bool) {
     if enable {
         let banner = if is_lucia_client_mode_active() {
-            c"MOJE OGŁOSZENIE  |  ZGŁOSZENIA OD KLIENTÓW  |  FAPPAGES"
+            tr().fappages_clients_banner
         } else {
-            c"SPONSOROWANE  |  WYRÓŻNIONE OGŁOSZENIE  |  FAPPAGES VICE CITY"
+            tr().fappages_sponsored_banner
         };
         bbc_mods::pause_entries::set_label(STOCK_LABEL_BREAKING_NEWS, Some(banner));
         let crumb = if is_lucia_client_mode_active() {
-            c"Fappages > Moje ogłoszenie > Klienci"
+            tr().fappages_path_clients
         } else if is_lucia_mode() {
-            c"Fappages > Vice City > Panowie"
+            tr().fappages_path_men
         } else {
-            c"Fappages > Vice City > Panie do towarzystwa"
+            tr().fappages_path_escorts
         };
         bbc_mods::pause_entries::set_label(STOCK_LABEL_CAF_GOBACK, Some(crumb));
     } else {
@@ -2755,7 +2743,7 @@ pub fn tick() {
         LUCIA_LISTING_TIER.store(new_tier as u8, Ordering::Release);
         sync_roster_for_protagonist(is_lucia_mode());
         LAST_CLIENT_PING_MS.store(crate::now_ms(), Ordering::Release);
-        crate::undress::request_toast("OGŁOSZENIE NA FAPPAGES", new_tier.status_label(), 4.0);
+        crate::undress::request_toast(tr().fappages_listing_title, new_tier.status_label(), 4.0);
         tracing::info!("intimacy/fappages: Lucia listing tier updated -> {new_tier:?}");
     }
 
@@ -2782,12 +2770,8 @@ pub fn tick() {
             let rate = effective_ad_rate(slot);
             crate::rva::play_text_alert_sound();
             crate::undress::request_toast(
-                "FAPPAGES — ZGŁOSZENIE OD KLIENTA",
-                &format!(
-                    "{} chce wpaść do ciebie. Usługa: {} (+${rate}). Otwórz Fappages w telefonie, by przyjąć zgłoszenie!",
-                    ad.display_name,
-                    kind.short_label()
-                ),
+                tr().fappages_request_title,
+                &tr().fappages_client_request(ad.display_name, kind.short_label(), rate),
                 5.0,
             );
             tracing::info!(

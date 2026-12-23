@@ -8,12 +8,34 @@
 //! - Automatic hot-reload whenever `intimacy-keys.ini` changes on disk (every ~1.5s).
 //! - Controller modifier swap (`LB Actions / RB Move` vs `RB Actions / LB Move`).
 
+use crate::locale::tr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Instant, SystemTime};
 
-use crate::gamepad;
+use crate::audio::{self, VocalIntensity};
+use crate::{gamepad, skeleton};
+
+pub const BREAST_PHYSICS_KEY: &str = "intimacy.breast_physics";
+pub const BUTT_PHYSICS_KEY: &str = "intimacy.butt_physics";
+
+fn parse_jiggle_strength(value: &str) -> Option<i32> {
+    match value.to_ascii_lowercase().as_str() {
+        "on" | "true" | "1" => Some(skeleton::JIGGLE_STRENGTH_DEFAULT),
+        "off" | "false" => Some(0),
+        _ => value.strip_suffix('%').unwrap_or(value).trim().parse().ok()
+            .map(skeleton::normalize_jiggle_strength),
+    }
+}
+
+fn legacy_jiggle_strength(key: &str) -> i32 {
+    if bbc_mods::switches::saved_value(key) == Some(false) {
+        0
+    } else {
+        skeleton::JIGGLE_STRENGTH_DEFAULT
+    }
+}
 
 /// Win32 mouse & modifier virtual-key codes + synthetic wheel codes for KB+M bindings.
 pub const VK_LBUTTON: i32 = 0x01;
@@ -172,13 +194,13 @@ impl Preset {
         }
     }
 
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::Default => "Default (Full KB)",
-            Self::Tkl => "TKL / 60% (No Numpad)",
-            Self::VodkaSafe => "VODKA-Safe (No F7/F10)",
-            Self::VodkaTkl => "VODKA + TKL",
-            Self::Custom => "Custom (intimacy-keys.ini)",
+            Self::Default => tr().keybinds_default_full_kb,
+            Self::Tkl => tr().keybinds_tkl_60_no_numpad,
+            Self::VodkaSafe => tr().keybinds_vodka_safe_no_f7_f10,
+            Self::VodkaTkl => tr().keybinds_vodka_tkl,
+            Self::Custom => tr().keybinds_custom_intimacy_keys_ini,
         }
     }
 
@@ -509,6 +531,9 @@ impl PadBind {
 pub struct Bindings {
     pub preset: Preset,
     pub controller_swap_modifiers: bool,
+    vocal_intensity: VocalIntensity,
+    breast_physics: Option<i32>,
+    butt_physics: Option<i32>,
     pub keys: [KeyPair; Action::ALL.len()],
     pub pad: [PadBind; PadAction::ALL.len()],
 }
@@ -554,6 +579,7 @@ impl Bindings {
         keys[Action::NudgeRotLeft.idx()] = KeyPair::single(0x6F); // NumpadDiv
         keys[Action::NudgeRotRight.idx()] = KeyPair::single(0x6A); // NumpadMul
         keys[Action::NudgeReset.idx()] = KeyPair::single(0x65); // Numpad5
+        keys[Action::MoveMod.idx()] = KeyPair::single(VK_SHIFT);
 
         // Apply VODKA-Safe overrides (avoid VODKA native F7 First Person & F10 Overlay)
         if matches!(preset, Preset::VodkaSafe | Preset::VodkaTkl) {
@@ -584,6 +610,9 @@ impl Bindings {
         Self {
             preset: effective,
             controller_swap_modifiers: false,
+            vocal_intensity: VocalIntensity::Normal,
+            breast_physics: None,
+            butt_physics: None,
             keys,
             pad: Self::pad_defaults(false),
         }
@@ -744,6 +773,14 @@ impl Bindings {
         pad.any_held(self.scene_used_pad_modifiers())
     }
 
+    fn apply_settings(&mut self) {
+        audio::set_vocal_intensity(self.vocal_intensity);
+        let breast = *self.breast_physics.get_or_insert_with(|| legacy_jiggle_strength(BREAST_PHYSICS_KEY));
+        let butt = *self.butt_physics.get_or_insert_with(|| legacy_jiggle_strength(BUTT_PHYSICS_KEY));
+        skeleton::set_breast_jiggle_strength(breast);
+        skeleton::set_butt_jiggle_strength(butt);
+    }
+
     pub fn to_ini(&self) -> String {
         let mut s = String::from(
             "; VISF (VI Sex Framework) Keybinds (Keyboard + Mouse + Controller) — edit here, in Pause Menu > Mod Settings > Intimacy, or in BBC Mod Manager.\r\n\
@@ -758,9 +795,16 @@ impl Bindings {
         );
         s.push_str(&format!("preset = {}\r\n", self.detect_preset().id()));
         s.push_str(&format!(
-            "controller_swap_modifiers = {}\r\n\r\n",
-            u8::from(self.controller_swap_modifiers)
+            "controller_swap_modifiers = {}\r\nvocal_intensity = {}\r\n",
+            u8::from(self.controller_swap_modifiers),
+            self.vocal_intensity.ini_value()
         ));
+        for (key, value) in [("breast_physics", self.breast_physics), ("butt_physics", self.butt_physics)] {
+            if let Some(value) = value {
+                s.push_str(&format!("{key} = {value}\r\n"));
+            }
+        }
+        s.push_str("\r\n");
         for &a in Action::ALL {
             s.push_str(&format!("{} = {}\r\n", a.ini_key(), self.keys[a.idx()].format_ini()));
         }
@@ -773,6 +817,9 @@ impl Bindings {
 
     pub fn parse_ini(text: &str) -> Self {
         let mut preset_hint = Preset::Default;
+        let mut vocal_intensity = VocalIntensity::Normal;
+        let mut breast_physics = None;
+        let mut butt_physics = None;
         let mut swap_mod = false;
         let mut overrides: Vec<(Action, KeyPair)> = Vec::new();
         let mut pad_overrides: Vec<(PadAction, PadBind)> = Vec::new();
@@ -791,6 +838,12 @@ impl Bindings {
                 }
             } else if k.eq_ignore_ascii_case("controller_swap_modifiers") {
                 swap_mod = v == "1" || v.eq_ignore_ascii_case("true") || v.eq_ignore_ascii_case("on");
+            } else if k.eq_ignore_ascii_case("vocal_intensity") {
+                vocal_intensity = VocalIntensity::from_ini(v);
+            } else if k.eq_ignore_ascii_case("breast_physics") {
+                breast_physics = parse_jiggle_strength(v);
+            } else if k.eq_ignore_ascii_case("butt_physics") {
+                butt_physics = parse_jiggle_strength(v);
             } else if let Some(pa) = PadAction::from_ini_key(k)
                 && let Some(pb) = PadBind::parse_ini(v)
             {
@@ -804,6 +857,9 @@ impl Bindings {
 
         let mut b = Self::for_preset(preset_hint);
         b.controller_swap_modifiers = swap_mod;
+        b.vocal_intensity = vocal_intensity;
+        b.breast_physics = breast_physics;
+        b.butt_physics = butt_physics;
         b.pad = Self::pad_defaults(swap_mod);
         for (act, kp) in overrides {
             b.keys[act.idx()] = kp;
@@ -1174,9 +1230,13 @@ pub fn init() {
     g.icon_map = icon_map;
     g.bindings_ini_path = b_path;
     g.bindings_ini_mtime = b_mtime;
-    let Some(path) = ini_path() else { return };
+    let Some(path) = ini_path() else {
+        g.bindings.apply_settings();
+        return;
+    };
     if let Ok(text) = fs::read_to_string(&path) {
         g.bindings = Bindings::parse_ini(&text);
+        g.bindings.apply_settings();
         let icon_map = g.icon_map;
         if sanitize_crib_kb_binds(&mut g.bindings, &icon_map) {
             save_locked(&mut g);
@@ -1193,6 +1253,7 @@ pub fn init() {
         // Default cleanly: auto-pick VODKA-Safe when running inside `vodka.exe` so F7/F10 don't collide!
         let initial_preset = if running_in_vodka() { Preset::VodkaSafe } else { Preset::Default };
         g.bindings = Bindings::for_preset(initial_preset);
+        g.bindings.apply_settings();
         let text = g.bindings.to_ini();
         if write_ini_atomic(&path, &text).is_ok() {
             g.last_mtime = fs::metadata(&path).and_then(|m| m.modified()).ok();
@@ -1235,6 +1296,7 @@ pub fn current() -> Bindings {
             && let Ok(text) = fs::read_to_string(&path)
         {
             g.bindings = Bindings::parse_ini(&text);
+            g.bindings.apply_settings();
             let icon_map = g.icon_map;
             if sanitize_crib_kb_binds(&mut g.bindings, &icon_map) {
                 save_locked(&mut g);
@@ -1271,16 +1333,51 @@ fn save_locked(g: &mut State) {
     }
 }
 
+pub fn vocal_intensity_choice() -> usize {
+    current().vocal_intensity as usize
+}
+
+pub fn set_vocal_intensity_choice(index: usize) {
+    let _ = current();
+    let Ok(mut g) = state().lock() else { return };
+    let intensity = VocalIntensity::from_idx(index);
+    g.bindings.vocal_intensity = intensity;
+    audio::set_vocal_intensity(intensity);
+    save_locked(&mut g);
+}
+
+pub fn breast_jiggle_strength() -> i32 {
+    let _ = current();
+    skeleton::breast_jiggle_strength()
+}
+
+pub fn set_breast_jiggle_strength(percent: i32) {
+    let _ = current();
+    let Ok(mut g) = state().lock() else { return };
+    skeleton::set_breast_jiggle_strength(percent);
+    g.bindings.breast_physics = Some(skeleton::breast_jiggle_strength());
+    save_locked(&mut g);
+}
+
+pub fn butt_jiggle_strength() -> i32 {
+    let _ = current();
+    skeleton::butt_jiggle_strength()
+}
+
+pub fn set_butt_jiggle_strength(percent: i32) {
+    let _ = current();
+    let Ok(mut g) = state().lock() else { return };
+    skeleton::set_butt_jiggle_strength(percent);
+    g.bindings.butt_physics = Some(skeleton::butt_jiggle_strength());
+    save_locked(&mut g);
+}
+
 pub fn apply_preset(preset: Preset) {
     if preset == Preset::Custom {
         return;
     }
     let Ok(mut g) = state().lock() else { return };
-    let swap = g.bindings.controller_swap_modifiers;
-    let pad = g.bindings.pad;
-    g.bindings = Bindings::for_preset(preset);
-    g.bindings.controller_swap_modifiers = swap;
-    g.bindings.pad = pad;
+    g.bindings.keys = Bindings::for_preset(preset).keys;
     save_locked(&mut g);
     tracing::info!("intimacy: keybind preset -> {}", preset.label());
 }
@@ -1527,16 +1624,16 @@ pub fn choice_values(action: Action) -> Vec<String> {
     let is_prompt_action = matches!(action, Action::SpendTime | Action::SendHome);
     let fmt = |kp: KeyPair| {
         if is_prompt_action && kp == KeyPair::NONE {
-            "Podpowiedź w grze (domyślnie)".to_owned()
+            tr().keybinds_game_prompt_default.to_owned()
         } else if kp == KeyPair::NONE {
-            "Brak".to_owned()
+            tr().unbound.to_owned()
         } else {
             kp.format_ini()
         }
     };
     let mut vals: Vec<String> = opts.iter().map(|&kp| fmt(kp)).collect();
     if !opts.contains(&cur) {
-        vals.push(format!("Własny ({})", cur.format_ini()));
+        vals.push(tr().keybinds_custom(cur.format_ini()));
     }
     vals
 }
@@ -1704,16 +1801,16 @@ pub fn pad_choice_values(action: PadAction) -> Vec<String> {
     let is_prompt_action = matches!(action, PadAction::SpendTime | PadAction::SendHome);
     let fmt = |pb: PadBind| {
         if is_prompt_action && pb == PadBind::NONE {
-            "Podpowiedź w grze (domyślnie)".to_owned()
+            tr().keybinds_game_prompt_default.to_owned()
         } else if pb == PadBind::NONE {
-            "Brak".to_owned()
+            tr().unbound.to_owned()
         } else {
             pb.format_display()
         }
     };
     let mut vals: Vec<String> = opts.iter().map(|&pb| fmt(pb)).collect();
     if !opts.contains(&cur) {
-        vals.push(format!("Własny ({})", cur.format_display()));
+        vals.push(tr().keybinds_custom(cur.format_display()));
     }
     vals
 }
@@ -1960,6 +2057,45 @@ pub fn name_to_vk(name: &str) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn physics_settings_migrate_and_round_trip_independently() {
+        let legacy = Bindings::parse_ini("breast_physics = on\nbutt_physics = OFF\n");
+        assert_eq!((legacy.breast_physics, legacy.butt_physics), (Some(100), Some(0)));
+        let strengths = Bindings::parse_ini("breast_physics = 78%\nbutt_physics = 250\n");
+        assert_eq!((strengths.breast_physics, strengths.butt_physics), (Some(80), Some(200)));
+        assert_eq!(Bindings::parse_ini(&strengths.to_ini()), strengths);
+    }
+
+    #[test]
+    fn vocal_intensity_round_trips_and_defaults_to_normal() {
+        let legacy = Bindings::parse_ini("preset = default\n");
+        assert_eq!(legacy.vocal_intensity as usize, 1);
+        assert_eq!(Bindings::parse_ini("vocal_intensity = unknown").vocal_intensity, VocalIntensity::Normal);
+        for (index, value) in ["soft", "normal", "wild"].into_iter().enumerate() {
+            let bindings = Bindings::parse_ini(&format!("vocal_intensity = {value}"));
+            assert_eq!(bindings.vocal_intensity, VocalIntensity::from_idx(index));
+            assert!(bindings.to_ini().contains(&format!("vocal_intensity = {value}\r\n")));
+            assert_eq!(Bindings::parse_ini(&bindings.to_ini()), bindings);
+        }
+    }
+
+    #[test]
+    fn move_modifier_defaults_to_shift_and_preserves_explicit_none() {
+        let defaults = Bindings::for_preset(Preset::Default);
+        assert!(defaults.to_ini().contains("kb_move_mod = Shift\r\n"));
+        assert_eq!(
+            Bindings::parse_ini("preset = default\n").get(Action::MoveMod),
+            KeyPair::single(VK_SHIFT),
+        );
+        assert_eq!(
+            Bindings::parse_ini("kb_move_mod = None\n").get(Action::MoveMod),
+            KeyPair::NONE,
+        );
+        let options = choice_options_for(Action::MoveMod);
+        assert_eq!(options[0], KeyPair::NONE);
+        assert_eq!(options[3], KeyPair::single(VK_SHIFT));
+    }
 
     #[test]
     fn presets_round_trip_through_ini_and_detect_custom() {

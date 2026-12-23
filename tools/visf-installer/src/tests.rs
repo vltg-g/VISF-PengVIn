@@ -1,0 +1,347 @@
+use super::install::*;
+use std::{fs, path::Path};
+use tempfile::{TempDir, tempdir_in};
+use visf_locales::{LANGUAGE_KEY, Language};
+
+fn fixture() -> (TempDir, Job) {
+    let dir = tempdir_in("/tmp").unwrap();
+    let job = Job {
+        game: dir.path().join("game"),
+        mods_root: dir.path().join("mods"),
+        source: dir.path().join("bundle"),
+        selected: [true, false, false],
+        language: Language::default(),
+    };
+    fs::create_dir(&job.game).unwrap();
+    let src = job.source.join("mod");
+    fs::create_dir_all(src.join("packs/demo")).unwrap();
+    fs::create_dir(src.join("config")).unwrap();
+    for file in [
+        "mod.toml",
+        "libvisf_pengvin.so",
+        "packs/demo/pack.json",
+        "unrelated",
+    ] {
+        fs::write(src.join(file), "default").unwrap();
+    }
+    fs::write(src.join("config/visf-pengvin.toml"), "custom = 42\n").unwrap();
+    (dir, job)
+}
+
+#[test]
+fn fresh() {
+    let (_dir, j) = fixture();
+    assert!(!j.installed());
+    j.run(false, &mut |_| {}).unwrap();
+    assert!(j.installed());
+    assert!(j.target().join("packs/demo/pack.json").is_file());
+    assert!(!j.target().join("unrelated").exists());
+    for file in configs(&j) {
+        assert_eq!(language(&file), 1);
+    }
+    assert!(
+        fs::read_to_string(configs(&j)[0].clone())
+            .unwrap()
+            .contains("custom = 42")
+    );
+    assert!(!j.mods_root.join(".pengvin/state.toml").exists());
+}
+
+#[test]
+fn install_and_update_leave_mod_switches_alone() {
+    let (_dir, j) = fixture();
+    let manifest = include_str!("../../../mod.toml");
+    let doc = toml_edit::Document::parse(manifest).unwrap();
+    assert_eq!(doc["enabled"].as_bool(), Some(false));
+    fs::write(j.source.join("mod/mod.toml"), manifest).unwrap();
+
+    let villain = j.mods_root.join("villain-wear/mod.toml");
+    fs::create_dir_all(villain.parent().unwrap()).unwrap();
+    fs::write(&villain, "enabled = false\n").unwrap();
+    let state_path = j.mods_root.join(".pengvin/state.toml");
+    let state = "[enabled]\nvillain-wear = false\ncheat-menu = true\n";
+    fs::create_dir_all(state_path.parent().unwrap()).unwrap();
+    fs::write(&state_path, state).unwrap();
+    j.run(false, &mut |_| {}).unwrap();
+    assert_eq!(fs::read_to_string(&state_path).unwrap(), state);
+    assert_eq!(
+        fs::read_to_string(j.target().join("mod.toml")).unwrap(),
+        manifest
+    );
+
+    let state = format!("{state}visf-pengvin = true\n");
+    fs::write(&state_path, &state).unwrap();
+    j.run(false, &mut |_| {}).unwrap();
+    assert_eq!(fs::read_to_string(&state_path).unwrap(), state);
+    assert_eq!(fs::read_to_string(&villain).unwrap(), "enabled = false\n");
+}
+
+fn configs(j: &Job) -> [std::path::PathBuf; 2] {
+    [j.target(), j.mods_root.join(".pengvin")].map(|p| p.join("config/visf-pengvin.toml"))
+}
+
+fn language(file: &Path) -> i64 {
+    let source = fs::read_to_string(file).unwrap();
+    toml_edit::Document::parse(&source).unwrap()[LANGUAGE_KEY]
+        .as_integer()
+        .unwrap()
+}
+
+#[test]
+fn fresh_writes_the_selected_language_index() {
+    let (_dir, mut j) = fixture();
+    for &choice in Language::ALL {
+        j.language = choice;
+        j.run(false, &mut |_| {}).unwrap();
+        for cfg in configs(&j) {
+            assert_eq!(language(&cfg), i64::from(choice.index()));
+        }
+    }
+    assert_eq!(Language::ALL.len(), 13);
+    assert_eq!(Language::default(), Language::English);
+}
+
+#[test]
+fn fresh_polish_without_template() {
+    let (_dir, mut j) = fixture();
+    fs::remove_dir_all(j.source.join("mod/config")).unwrap();
+    j.language = Language::Polish;
+    j.run(false, &mut |_| {}).unwrap();
+    for cfg in configs(&j) {
+        assert_eq!(language(&cfg), 0);
+    }
+}
+
+#[test]
+fn update_keeps_settings_and_unique_backups() {
+    let (_dir, mut j) = fixture();
+    let schema = j.mods_root.join(".pengvin/settings/visf-pengvin.toml");
+    fs::create_dir_all(schema.parent().unwrap()).unwrap();
+    fs::write(&schema, "schema").unwrap();
+    for (i, cfg) in configs(&j).iter().enumerate() {
+        fs::create_dir_all(cfg.parent().unwrap()).unwrap();
+        fs::write(cfg, format!("# keep\n\"intimacy.language\" = 1 # choice\n\"intimacy.pack\" = {i}\n[other]\nkey = true\n")).unwrap();
+    }
+    for choice in [Language::Polish, Language::English] {
+        j.language = choice;
+        j.run(false, &mut |_| {}).unwrap();
+        for (i, cfg) in configs(&j).iter().enumerate() {
+            assert_eq!(language(cfg), i64::from(choice.index()));
+            assert_eq!(
+                fs::read_to_string(cfg).unwrap(),
+                format!(
+                    "# keep\n\"intimacy.language\" = {} # choice\n\"intimacy.pack\" = {i}\n[other]\nkey = true\n",
+                    choice.index()
+                )
+            );
+        }
+        assert_eq!(fs::read_to_string(&schema).unwrap(), "schema");
+    }
+    for cfg in configs(&j).into_iter().chain([schema.clone()]) {
+        let backups: Vec<_> = fs::read_dir(cfg.parent().unwrap())
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().unwrap() == "bak")
+            .collect();
+        assert_eq!(backups.len(), 2);
+        if cfg != schema {
+            assert!(backups.iter().any(|p| language(p) == 0));
+            assert!(backups.iter().any(|p| language(p) == 1));
+        }
+    }
+}
+
+#[test]
+fn invalid_config_aborts_before_package_replacement() {
+    let (_dir, j) = fixture();
+    j.run(false, &mut |_| {}).unwrap();
+    fs::write(j.source.join("mod/libvisf_pengvin.so"), "new").unwrap();
+    for cfg in configs(&j) {
+        fs::write(&cfg, "invalid = [").unwrap();
+        assert!(j.run(false, &mut |_| {}).is_err());
+        assert_eq!(fs::read_to_string(&cfg).unwrap(), "invalid = [");
+        assert_eq!(
+            fs::read(j.target().join("libvisf_pengvin.so")).unwrap(),
+            b"default"
+        );
+        fs::remove_file(cfg).unwrap();
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn config_symlink_is_rejected_without_template() {
+    let (dir, j) = fixture();
+    fs::remove_dir_all(j.source.join("mod/config")).unwrap();
+    fs::create_dir_all(j.mods_root.join(".pengvin")).unwrap();
+    std::os::unix::fs::symlink(dir.path(), j.mods_root.join(".pengvin/config")).unwrap();
+    assert!(j.run(false, &mut |_| {}).is_err());
+    assert!(!dir.path().join("visf-pengvin.toml").exists());
+    assert!(!j.installed());
+}
+
+#[test]
+fn missing_files() {
+    let (_dir, mut j) = fixture();
+    for (i, name) in [(1, "ttdb_ui.ttpf"), (2, "ttdb_peds_1_3.ttpf")] {
+        j.selected[i] = true;
+        assert!(
+            j.run(false, &mut |_| {})
+                .unwrap_err()
+                .to_string()
+                .contains(name)
+        );
+        j.selected[i] = false;
+    }
+    assert!(j.run(true, &mut |_| {}).is_err());
+    fs::remove_dir_all(j.source.join("mod/packs")).unwrap();
+    assert!(
+        j.run(false, &mut |_| {})
+            .unwrap_err()
+            .to_string()
+            .contains("Missing mod")
+    );
+    assert!(!j.target().exists());
+}
+
+#[test]
+fn config_search() {
+    let (dir, _) = fixture();
+    let xdg = dir.path().join("xdg");
+    for (p, value) in [
+        (dir.path().join(".config"), "/tmp/game"),
+        (xdg.clone(), "~/game"),
+    ] {
+        fs::create_dir_all(p.join("PengVIn")).unwrap();
+        fs::write(p.join("PengVIn/config.toml"), format!("game = '{value}'")).unwrap();
+    }
+    assert_eq!(
+        detect(dir.path(), Some(xdg)).unwrap(),
+        dir.path().join("game")
+    );
+    assert_eq!(detect(dir.path(), None).unwrap(), Path::new("/tmp/game"));
+}
+
+#[test]
+fn patch_or_restore_does_not_change_the_language() {
+    let (_dir, mut j) = fixture();
+    j.run(false, &mut |_| {}).unwrap();
+    j.language = Language::Polish;
+    j.selected = [false, true, false];
+    let err = j.run(false, &mut |_| {}).unwrap_err();
+    assert!(err.to_string().contains("Brakuje pliku gry"));
+    assert!(j.run(true, &mut |_| {}).is_err());
+    for path in configs(&j) {
+        assert_eq!(language(&path), 1);
+    }
+}
+
+fn read_report(path: &Path) -> std::collections::BTreeMap<String, String> {
+    use std::io::Read;
+    let mut zip = zip::ZipArchive::new(fs::File::open(path).unwrap()).unwrap();
+    (0..zip.len())
+        .map(|i| {
+            let mut file = zip.by_index(i).unwrap();
+            let mut text = String::new();
+            file.read_to_string(&mut text).unwrap();
+            (file.name().to_owned(), text)
+        })
+        .collect()
+}
+
+#[test]
+fn export_without_logs_masks_home_and_respects_mod_switches() {
+    let (dir, j) = fixture();
+    let home = dir.path();
+    j.run(false, &mut |_| {}).unwrap();
+    let state = "[enabled]\nvisf-pengvin = true\nextra = true\noff = false\n";
+    let switches = j.mods_root.join(".pengvin/state.toml");
+    fs::write(&switches, state).unwrap();
+    for (name, default) in [("visf-pengvin", false), ("extra", false), ("off", true)] {
+        let path = j.mods_root.join(name);
+        fs::create_dir_all(&path).unwrap();
+        fs::write(
+            path.join("mod.toml"),
+            format!("version = '1.2'\nenabled = {default}"),
+        )
+        .unwrap();
+    }
+    fs::write(j.target().join(LIB), b"abc").unwrap();
+    fs::write(j.target().join("packs/demo/a.panim"), "").unwrap();
+    let private = format!("path = '{}/foo'\nuser = 'example-login'", home.display());
+    for path in configs(&j) {
+        fs::write(path, &private).unwrap();
+    }
+    let backup = j.game.join("data/ttdb/ui/ttdb_ui.ttpf.bbc-orig");
+    fs::create_dir_all(backup.parent().unwrap()).unwrap();
+    fs::write(&backup, "original").unwrap();
+
+    let (path, url) = crate::report::generate(&j, home, "example-login").unwrap();
+    assert_eq!(path.parent(), Some(home));
+    assert!(
+        path.file_name()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("visf-bug-report-")
+    );
+    assert_eq!(path.extension().unwrap(), "zip");
+    assert!(url.contains("template=bug_report.yml") && url.contains("&body=") && url.len() < 1500);
+    let entries = read_report(&path);
+    assert_eq!(entries.len(), 3);
+    assert!(!entries.contains_key("logs.txt"));
+    for text in entries.values() {
+        assert!(!text.contains(home.to_str().unwrap()) && !text.contains("example-login"));
+    }
+    for name in [CFG, ".pengvin/config/visf-pengvin.toml"] {
+        assert_eq!(entries[name], "path = '<HOME>/foo'\nuser = '<HOME>'");
+    }
+    let report = &entries["report.txt"];
+    for expected in [
+        "Other enabled mods detected",
+        "other enabled mods: 1",
+        "extra | 1.2 | enabled",
+        "off | 1.2 | disabled",
+        "visf-pengvin | 1.2 | enabled",
+        "1 directories, 1 .panim",
+        "3 bytes, SHA-256 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        "ttdb_ui.ttpf.bbc-orig: true",
+    ] {
+        assert!(report.contains(expected), "{report}");
+    }
+    assert_eq!(fs::read_to_string(backup).unwrap(), "original");
+    assert_eq!(fs::read_to_string(switches).unwrap(), state);
+    for path in configs(&j) {
+        assert_eq!(fs::read_to_string(path).unwrap(), private);
+    }
+}
+
+#[test]
+fn export_uses_downloads_and_redacts_log_tail() {
+    let (dir, j) = fixture();
+    let home = dir.path();
+    let runs = home.join(".local/state/PengVIn/runs");
+    fs::create_dir_all(&runs).unwrap();
+    fs::create_dir(home.join("Downloads")).unwrap();
+    fs::write(
+        runs.join("example-login.log"),
+        format!(
+            "old-marker{}\n{} example-login\nintimacy: 12/13 hooks placed + pad=true",
+            "x".repeat(220 * 1024),
+            home.display()
+        ),
+    )
+    .unwrap();
+    let (path, url) = crate::report::generate(&j, home, "example-login").unwrap();
+    assert!(path.starts_with(home.join("Downloads")));
+    let entries = read_report(&path);
+    let logs = &entries["logs.txt"];
+    assert!(logs.contains("<HOME> <HOME>"));
+    assert!(
+        !logs.contains("example-login")
+            && !logs.contains("old-marker")
+            && !logs.contains(home.to_str().unwrap())
+    );
+    assert!(url.contains("12%2F13") && !url.contains("example-login"));
+    assert!(!entries["report.txt"].contains("Other enabled mods detected"));
+}

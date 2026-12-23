@@ -1,87 +1,13 @@
 mod language;
+mod portrait_capture;
+mod portrait_probe;
 use language::Language;
 
-// Use exactly one locale for this session, including its own texture state and
-// capture guard. Both builds share the same SDK, host, settings and save paths.
-struct Backend {
-    start: fn(Host, usize) -> (Option<u64>, Option<u64>),
-    mouse: fn(i32, i32, i32),
-    mouse_buttons: fn(u8),
-    stop: fn(Host, Option<u64>, Option<u64>),
-}
-
-macro_rules! backend {
-    ($module:ident, $game:ident, $mouse_buttons:path) => {
-        mod $module {
-            use super::Backend;
-            mod portrait_probe {
-                use $game as intimacy;
-                include!("portrait_probe.rs");
-            }
-            mod portrait_capture {
-                use $game as intimacy;
-                include!("portrait_capture.rs");
-            }
-            pub(super) static API: Backend = Backend {
-                start: |host, base| {
-                    let art = portrait_probe::start_normal(host);
-                    let probe = portrait_probe::start(host);
-                    $game::set_strangers_capture(portrait_capture::capture);
-                    $game::install(base);
-                    (art, probe)
-                },
-                mouse: $game::on_mouse_event,
-                mouse_buttons: $mouse_buttons,
-                stop: |host, art, probe| {
-                    $game::set_strangers_enabled(false);
-                    $game::stop_strangers_capture();
-                    $game::set_strangers_art_ready(false);
-                    if let Some(handle) = art {
-                        host.world().unwatch_files(handle);
-                    }
-                    if let Some(handle) = probe {
-                        portrait_probe::stop(host, handle);
-                    }
-                },
-            };
-        }
-    };
-}
-backend!(pl, intimacy, intimacy::on_mouse_buttons);
-backend!(en, intimacy_en, intimacy_en::on_mouse_buttons);
-
-impl Language {
-    fn backend(self) -> &'static Backend {
-        match self {
-            Self::Polish => &pl::API,
-            Self::English => &en::API,
-        }
-    }
-}
-
+// Changing the choice takes effect next launch. Never reinstall hooks here.
 unsafe extern "C" fn language_changed(_: usize, _: u32, index: u32) {
     if let Some(host) = HOST.get() {
-        host.toast(Language::from_index(index).restart_notice(), 4000);
+        host.toast(Language::from_index(index).catalog().restart_notice, 4000);
     }
-}
-
-#[test]
-fn locale_selects_the_matching_backend() {
-    assert!(std::ptr::eq(Language::from_index(0).backend(), &pl::API));
-    assert!(std::ptr::eq(Language::from_index(1).backend(), &en::API));
-    assert!(!std::ptr::eq(&pl::API, &en::API));
-}
-
-#[test]
-fn both_backends_receive_mouse_buttons() {
-    assert_eq!(
-        pl::API.mouse_buttons as usize,
-        intimacy::on_mouse_buttons as *const () as usize
-    );
-    assert_eq!(
-        en::API.mouse_buttons as usize,
-        intimacy_en::on_mouse_buttons as *const () as usize
-    );
 }
 
 #[test]
@@ -118,6 +44,27 @@ fn keybind_and_layout_choices_are_classified_by_config_key() {
     assert!(!is_layout_choice("intimacy.key_move_mod"));
 }
 
+#[test]
+fn legacy_config_switches_migrate_to_slider_percentages() {
+    let entry = Slider {
+        key: "intimacy.breast_physics",
+        label: "",
+        help: "",
+        min: 0,
+        max: 200,
+        step: 5,
+        legacy_on: 100,
+        get: || 100,
+        set: |_| {},
+    };
+    for (saved, expected) in [("true", Some(100)), ("false", Some(0)), ("75", None)] {
+        let config = toml_edit::Document::parse(format!("\"{}\" = {saved}", entry.key)).unwrap();
+        assert_eq!(legacy_slider_percent(&entry, &config), expected);
+    }
+    assert_eq!(slider_percent(&entry, 78), 80);
+    assert_eq!(slider_percent(&entry, i64::MAX), 200);
+}
+
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
@@ -125,7 +72,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use bbc_mods::host::PadSnapshot;
-use bbc_mods::switches::{ChoiceEntry, SwitchEntry};
+use bbc_mods::switches::{ChoiceEntry, Slider, SwitchEntry};
 use pengvin_mod::detours::{
     DetourDesc, HOOK_BUSY, HOOK_BYTES_DIFFER, HOOK_INVALID, HOOK_NO_MEMORY, HOOK_NOT_FOUND,
     HOOK_OK, HOOK_TAKEN, HOOK_UNSUPPORTED,
@@ -144,6 +91,7 @@ static HOST: OnceLock<Host> = OnceLock::new();
 static DETOUR_HANDLES: OnceLock<Mutex<Vec<u64>>> = OnceLock::new();
 static MIRRORED_SWITCHES: OnceLock<Vec<SwitchEntry>> = OnceLock::new();
 static MIRRORED_CHOICES: OnceLock<Vec<ChoiceEntry>> = OnceLock::new();
+static MIRRORED_SLIDERS: OnceLock<Vec<Slider>> = OnceLock::new();
 
 struct MsgVisitor {
     message: String,
@@ -470,6 +418,28 @@ unsafe extern "C" fn on_choice_change(user: usize, _id: u32, index: u32) {
     }));
 }
 
+unsafe extern "C" fn on_slider_change(user: usize, _id: u32, percent: i64) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        if let Some(entry) = MIRRORED_SLIDERS.get().and_then(|list| list.get(user)) {
+            let percent = slider_percent(entry, percent);
+            if (entry.get)() != percent {
+                (entry.set)(percent);
+            }
+        }
+    }));
+}
+
+fn slider_percent(entry: &Slider, percent: i64) -> i32 {
+    let clamped = percent.clamp(i64::from(entry.min), i64::from(entry.max)) as i32;
+    let offset = clamped - entry.min;
+    (entry.min + (offset + entry.step / 2) / entry.step * entry.step).min(entry.max)
+}
+
+fn legacy_slider_percent(entry: &Slider, config: &toml_edit::Document<String>) -> Option<i32> {
+    let on = config.get(entry.key)?.as_bool()?;
+    Some(if on { entry.legacy_on } else { entry.min })
+}
+
 /// Choices backed by `intimacy-keys.ini` (KB+M `intimacy.key_*` and controller `intimacy.pad_*`),
 /// excluding the layout presets that rewrite the whole file.
 fn is_keybind_choice(key: &str) -> bool {
@@ -513,15 +483,50 @@ fn layout_sync_decision(saved: usize, cur: usize, keybind_edits_applied: bool) -
 }
 
 fn mirror_switches_to_pengvin_config(host: Host) {
+    const VOCAL_INTENSITY_KEY: &str = "intimacy.vocal_intensity";
+
     let switches = bbc_mods::switches::all_switches();
     let choices = bbc_mods::switches::all_choices();
     let _ = MIRRORED_SWITCHES.set(switches);
     let _ = MIRRORED_CHOICES.set(choices);
+    let _ = MIRRORED_SLIDERS.set(bbc_mods::switches::all_sliders());
+
+    let saved_config = std::path::Path::new(host.data_dir())
+        .parent()
+        .and_then(std::path::Path::parent)
+        .and_then(|root| std::fs::read_to_string(root.join("config/visf-pengvin.toml")).ok())
+        .and_then(|text| toml_edit::Document::parse(text).ok());
 
     let cfg = host.config();
     let mut count = 0usize;
     let mut applied = 0usize;
     let mut keys_applied = 0usize;
+    let mut regs = Vec::new();
+    let mut register_choice = |idx, entry: &'static ChoiceEntry| {
+        let owned = entry.values();
+        if owned.is_empty() {
+            return;
+        }
+        let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
+        let cur = entry.get().min(refs.len() - 1);
+        if let Some(id) = cfg.register_choice(
+            entry.key,
+            entry.label,
+            entry.help,
+            &refs,
+            cur as u32,
+            Some(on_choice_change),
+            idx,
+        ) {
+            regs.push((entry, id, refs.len()));
+        }
+    };
+    let mut vocal_intensity = MIRRORED_CHOICES
+        .get()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .find(|(_, entry)| entry.key == VOCAL_INTENSITY_KEY);
     if let Some(list) = MIRRORED_SWITCHES.get() {
         for (idx, entry) in list.iter().enumerate() {
             let cur = entry.get();
@@ -542,33 +547,26 @@ fn mirror_switches_to_pengvin_config(host: Host) {
                 }
                 count += 1;
             }
+            // Register this choice next to the framework switch in PengVIn's menu.
+            if entry.key == "intimacy.enabled"
+                && let Some((idx, choice)) = vocal_intensity.take()
+            {
+                register_choice(idx, choice);
+            }
         }
     }
     if let Some(list) = MIRRORED_CHOICES.get() {
         // Register every choice first (the host restores the saved config values into the
         // registry here), then sync keybinds before presets: a keybind picked in PengVIn's
         // Mod Menu must win over a stale preset saved next to it.
-        let mut regs: Vec<(&ChoiceEntry, u32, usize)> = Vec::with_capacity(list.len());
-        for (idx, entry) in list.iter().enumerate() {
-            let owned = entry.values();
-            if owned.is_empty() {
-                continue;
-            }
-            let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
-            let cur = entry.get().min(refs.len() - 1);
-            if let Some(id) = cfg.register_choice(
-                entry.key,
-                entry.label,
-                entry.help,
-                &refs,
-                cur as u32,
-                Some(on_choice_change),
-                idx,
-            ) {
-                regs.push((entry, id, refs.len()));
-                count += 1;
-            }
+        let other_choices = list
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| entry.key != VOCAL_INTENSITY_KEY);
+        for (idx, entry) in vocal_intensity.into_iter().chain(other_choices) {
+            register_choice(idx, entry);
         }
+        count += regs.len();
 
         // Pass 1: keybinds -> `intimacy-keys.ini`.
         for &(entry, id, len) in &regs {
@@ -630,6 +628,34 @@ fn mirror_switches_to_pengvin_config(host: Host) {
             }
         }
     }
+    if let Some(list) = MIRRORED_SLIDERS.get() {
+        for (idx, entry) in list.iter().enumerate() {
+            let cur = (entry.get)();
+            let legacy = saved_config.as_ref().and_then(|doc| legacy_slider_percent(entry, doc));
+            if let Some(id) = cfg.register_int(
+                entry.key,
+                entry.label,
+                entry.help,
+                i64::from(legacy.unwrap_or(cur)),
+                i64::from(entry.min),
+                i64::from(entry.max),
+                i64::from(entry.step),
+                Some(on_slider_change),
+                idx,
+            ) {
+                let saved = cfg.get_int(id);
+                let percent = legacy.unwrap_or_else(|| slider_percent(entry, saved));
+                if percent != cur || legacy.is_some() {
+                    (entry.set)(percent);
+                    applied += 1;
+                }
+                if legacy.is_some() || saved != i64::from(percent) {
+                    let _ = cfg.set_int(id, i64::from(percent));
+                }
+                count += 1;
+            }
+        }
+    }
     let enabled_now = MIRRORED_SWITCHES
         .get()
         .and_then(|v| v.iter().find(|e| e.key == "intimacy.enabled"))
@@ -643,7 +669,6 @@ fn mirror_switches_to_pengvin_config(host: Host) {
 }
 
 struct VisfPengvinMod {
-    backend: &'static Backend,
     host: Host,
     portrait_probe: Option<u64>,
     strangers_art: Option<u64>,
@@ -689,25 +714,36 @@ impl NativeMod for VisfPengvinMod {
             ),
         );
 
-        let language = language::register(host.config(), language_changed)
+        let language = language::register(host, language_changed)
             .ok_or_else(|| "VISF: could not register intimacy.language".to_owned())?;
         host.log(LogLevel::Info, &format!("VISF active language: {language:?}"));
-        let backend = language.backend();
-        let (strangers_art, portrait_probe) = (backend.start)(host, base);
+        intimacy::set_language(language);
+        let strangers_art = portrait_probe::start_normal(host);
+        let portrait_probe = portrait_probe::start(host);
+        intimacy::set_strangers_capture(portrait_capture::capture);
+        intimacy::install(base);
         mirror_switches_to_pengvin_config(host);
         host.log(LogLevel::Info, "visf-pengvin: intimacy::install finished");
 
-        Ok(Self { host, backend, portrait_probe, strangers_art })
+        Ok(Self { host, portrait_probe, strangers_art })
     }
 
     fn on_mouse(&self, buttons: u8, dx: i32, dy: i32, wheel: i32) -> bool {
-        (self.backend.mouse_buttons)(buttons);
-        (self.backend.mouse)(dx, dy, wheel);
+        intimacy::on_mouse_buttons(buttons);
+        intimacy::on_mouse_event(dx, dy, wheel);
         false
     }
 
     fn shutdown(&self) {
-        (self.backend.stop)(self.host, self.strangers_art, self.portrait_probe);
+        intimacy::set_strangers_enabled(false);
+        intimacy::stop_strangers_capture();
+        intimacy::set_strangers_art_ready(false);
+        if let Some(handle) = self.strangers_art {
+            self.host.world().unwatch_files(handle);
+        }
+        if let Some(handle) = self.portrait_probe {
+            portrait_probe::stop(self.host, handle);
+        }
         if let Some(mutex) = DETOUR_HANDLES.get()
             && let Ok(mut handles) = mutex.lock()
         {

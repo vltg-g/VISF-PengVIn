@@ -1,1 +1,1 @@
-Launch the game once with this mod enabled to load all settings and toggles here.
+Launch the game once to initialize the mod. Configuration options will appear here after the first launch.

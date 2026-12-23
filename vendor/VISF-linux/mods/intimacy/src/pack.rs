@@ -1,6 +1,7 @@
 //! Drop-in `.panim` binary animation pack loader, zero-dependency `pack.json` parser,
 //! and frame sampler (with cross-fade blending).
 
+#[cfg(windows)]
 use std::ffi::c_void;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -87,6 +88,7 @@ pub struct ActorClip {
     pub root_offset: Vec3,
     pub root_yaw: f32,
     pub rig_kind: u16,
+    pub butt_jiggle_limit_pct: Option<f32>,
     pub tracks: Vec<BoneTrack>,
 }
 
@@ -112,6 +114,8 @@ pub struct Stage {
     pub oral_role: OralRole,
     pub contact_mode: ContactMode,
     pub depth_limit_m: f32,
+    /// Root offsets already measured on the target rigs. Retain full-FK surface clearance.
+    pub baked_alignment: bool,
     pub clip: PanimClip,
 }
 
@@ -373,6 +377,7 @@ pub fn parse_panim(data: &[u8]) -> Result<PanimClip, String> {
             root_offset: Vec3::new(ox, oy, oz),
             root_yaw: yaw,
             rig_kind,
+            butt_jiggle_limit_pct: None,
             tracks,
         });
     }
@@ -393,7 +398,9 @@ unsafe extern "system" {
     fn GetModuleFileNameW(module: *mut c_void, buf: *mut u16, size: u32) -> u32;
 }
 
+#[cfg(windows)]
 const GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT: u32 = 0x0000_0002;
+#[cfg(windows)]
 const GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS: u32 = 0x0000_0004;
 
 /// Returns the directory holding the binary (`bbc_mods.dll`, `larp.exe`, or `libvisf_pengvin.so`) containing this module.
@@ -621,6 +628,22 @@ fn split_stage_objects(manifest: &str) -> Vec<&str> {
     out
 }
 
+// Order follows the runtime slots, so both mixed trios start with the existing M/F pair.
+pub(crate) fn check_cast(anchor: &str, actors: &[ActorClip]) -> bool {
+    let expected: &[u16] = if anchor.eq_ignore_ascii_case("trio_mff") {
+        &[0, 1, 1]
+    } else if anchor.eq_ignore_ascii_case("trio_mmf") {
+        &[0, 1, 0]
+    } else if anchor.eq_ignore_ascii_case("trio_fff") {
+        &[1, 1, 1]
+    } else if anchor.eq_ignore_ascii_case("pair_ff") {
+        &[1, 1]
+    } else {
+        return actors.len() == 2;
+    };
+    actors.iter().map(|a| a.rig_kind).eq(expected.iter().copied())
+}
+
 /// Loads one pack folder (`pack.json` + referenced `.panim` files).
 pub fn load_pack_dir(dir: &Path) -> Result<AnimPack, String> {
     let manifest_path = dir.join("pack.json");
@@ -633,6 +656,7 @@ pub fn load_pack_dir(dir: &Path) -> Result<AnimPack, String> {
     let header_slice = text.find("\"stages\"").map_or(text.as_str(), |i| &text[..i]);
     let first_person_pack = json_bool_field(header_slice, "first_person_pack").unwrap_or(false);
 
+    let public_wall = id == "public_wall" && anchor_type.eq_ignore_ascii_case("wall");
     let mut stages = Vec::new();
     for obj in split_stage_objects(&text) {
         let Some(file) = json_str_field(obj, "file") else { continue };
@@ -640,6 +664,17 @@ pub fn load_pack_dir(dir: &Path) -> Result<AnimPack, String> {
         let bytes = fs::read(&panim_path)
             .map_err(|e| format!("reading {}: {e}", panim_path.display()))?;
         let mut clip = parse_panim(&bytes)?;
+        if !check_cast(&anchor_type, &clip.actors) {
+            return Err(format!("{file} does not match the actor count or rig order for {anchor_type}"));
+        }
+        if let Some(third) = clip.actors.get_mut(2) {
+            if let Some(offset) = json_vec3_field(obj, "actor2_offset") {
+                third.root_offset = third.root_offset.add(offset);
+            }
+            if let Some(deg) = json_f32_field(obj, "actor2_yaw_deg") {
+                third.root_yaw += deg.to_radians();
+            }
+        }
         if let Some(off0) = json_vec3_field(obj, "actor0_offset") {
             if let Some(a0) = clip.actors.get_mut(0) {
                 a0.root_offset = a0.root_offset.add(off0);
@@ -665,6 +700,18 @@ pub fn load_pack_dir(dir: &Path) -> Result<AnimPack, String> {
         let default_speed = json_f32_field(obj, "default_speed").unwrap_or(1.0).clamp(0.25, 3.0);
         let penis_bend_deg = json_f32_field(obj, "penis_bend_deg").unwrap_or(0.0).clamp(-45.0, 45.0);
         let sid_l = sid.to_ascii_lowercase();
+        // The separately distributed wall pack can still carry its older manifest.
+        let wall_jiggle_limit = public_wall
+            && matches!(sid_l.as_str(), "05_wall_pinned" | "11_wall_pressed_behind" | "12_wall_seduction");
+        if let Some(actor) = clip.actors.get_mut(1) {
+            let limit = json_f32_field(obj, "butt_jiggle_limit_pct")
+                .filter(|pct| pct.is_finite() && *pct >= 0.0);
+            actor.butt_jiggle_limit_pct = if wall_jiggle_limit {
+                Some(limit.map_or(45.0, |pct| pct.min(45.0)))
+            } else {
+                limit
+            };
+        }
         let lbl_l = label.to_ascii_lowercase();
         let inferred_m2f = sid_l.contains("cunnilingus")
             || lbl_l.contains("cunnilingus")
@@ -754,6 +801,7 @@ pub fn load_pack_dir(dir: &Path) -> Result<AnimPack, String> {
             Some("oral") => ContactMode::Oral,
             Some("anal") => ContactMode::Anal,
             Some("vaginal") => ContactMode::Vaginal,
+            _ if public_wall && sid_l == "12_wall_seduction" => ContactMode::Vaginal,
             _ if oral_role != OralRole::None => ContactMode::Oral,
             _ if is_anal => ContactMode::Anal,
             _ if is_foreplay_only => ContactMode::Foreplay,
@@ -784,6 +832,7 @@ pub fn load_pack_dir(dir: &Path) -> Result<AnimPack, String> {
             oral_role,
             contact_mode,
             depth_limit_m,
+            baked_alignment: json_bool_field(obj, "baked_alignment").unwrap_or(false),
             clip,
         });
     }
@@ -847,6 +896,19 @@ pub fn load_all_packs() -> Vec<AnimPack> {
         });
     }
     packs
+}
+
+#[cfg(test)]
+pub(crate) fn bundled_packs_root() -> Option<PathBuf> {
+    if let Some(path) = std::env::var_os("BBC_INTIMACY_PACKS") {
+        let root = PathBuf::from(path);
+        assert!(root.is_dir(), "missing packs directory {}", root.display());
+        return Some(root);
+    }
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .map(|dir| dir.join("packs"))
+        .find(|root| root.join("mandy_bedroom_core/pack.json").is_file())
 }
 
 #[cfg(test)]
@@ -938,10 +1000,7 @@ mod tests {
 
     #[test]
     fn bundled_packs_parse_with_exact_oral_roles() {
-        let packs_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("packs");
-        if !packs_root.is_dir() {
-            return;
-        }
+        let Some(packs_root) = bundled_packs_root() else { return };
         let mut total_stages = 0usize;
         let mut m2f_count = 0usize;
         let mut mutual_count = 0usize;
@@ -951,7 +1010,7 @@ mod tests {
                 let pack = load_pack_dir(&p).unwrap_or_else(|e| panic!("failed to load {}: {e}", p.display()));
                 assert!(!pack.stages.is_empty(), "empty pack {}", pack.id);
                 for st in &pack.stages {
-                    assert_eq!(st.clip.actors.len(), 2, "stage {}/{} must have 2 actors", pack.id, st.id);
+                    assert!(check_cast(&pack.anchor_type, &st.clip.actors), "wrong cast in {}/{}", pack.id, st.id);
                     if st.oral_role == OralRole::MaleToFemale {
                         assert!(st.oral_mouth_open > 0.5, "m2f stage {}/{} missing oral_mouth_open", pack.id, st.id);
                         m2f_count += 1;
@@ -998,11 +1057,19 @@ mod tests {
     }
 
     #[test]
-    fn contact_mode_classifies_boobjob_foreplay_oral_and_vaginal_cleanly() {
-        let packs_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("packs");
-        if !packs_root.is_dir() {
-            return;
+    fn three_wall_positions_use_pelvic_alignment() {
+        let Some(root) = bundled_packs_root() else { return };
+        let wall = load_pack_dir(&root.join("public_wall")).unwrap();
+        for id in ["05_wall_pinned", "11_wall_pressed_behind", "12_wall_seduction"] {
+            let stage = wall.stages.iter().find(|s| s.id == id).unwrap();
+            assert_eq!(stage.contact_mode, ContactMode::Vaginal, "{id}");
+            assert_eq!(stage.oral_role, OralRole::None, "{id}");
         }
+    }
+
+    #[test]
+    fn contact_mode_classifies_boobjob_foreplay_oral_and_vaginal_cleanly() {
+        let Some(packs_root) = bundled_packs_root() else { return };
         let bed_extra = load_pack_dir(&packs_root.join("crib_bed_extra")).unwrap();
         let bj = bed_extra.stages.iter().find(|s| s.id == "06_bed_boobjob").unwrap();
         assert_eq!(bj.contact_mode, ContactMode::Foreplay, "boobjob must NOT trigger pelvic vaginal lock");
@@ -1015,10 +1082,7 @@ mod tests {
 
     #[test]
     fn only_sfm_pov_pack_enables_first_person_pack_flag() {
-        let packs_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("packs");
-        if !packs_root.is_dir() {
-            return;
-        }
+        let Some(packs_root) = bundled_packs_root() else { return };
         let mut saw_sfm_pov = false;
         let mut non_fp_count = 0usize;
         for entry in fs::read_dir(&packs_root).unwrap().flatten() {

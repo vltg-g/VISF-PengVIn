@@ -120,7 +120,8 @@ fn load_art(title: &Path) -> Result<(), String> {
 
 pub fn start_normal(host: Host) -> Option<u64> {
     let result: Result<u64, String> = (|| {
-        load_art(Path::new(host.title_dir()))?;
+        let title = intimacy::find_phone_game_dir(Some(Path::new(host.title_dir())))?;
+        load_art(&title)?;
         host.world()
             .watch_files(
                 &FileWatcher {
@@ -224,7 +225,8 @@ pub fn start(host: Host) -> Option<u64> {
         return None;
     }
     let result = (|| {
-        let range = intimacy::find_strangers_portrait_probe(Path::new(host.title_dir()))?;
+        let title = intimacy::find_phone_game_dir(Some(Path::new(host.title_dir())))?;
+        let range = intimacy::find_strangers_portrait_probe(&title)?;
         RANGE
             .set(range)
             .map_err(|_| "probe was already initialized".to_owned())?;

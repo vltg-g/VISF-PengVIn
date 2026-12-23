@@ -1,38 +1,37 @@
-use pengvin_mod::config::{Config, ConfigChoiceFn};
+use pengvin_mod::{Host, config::ConfigChoiceFn};
+use std::path::Path;
+use visf_locales::LANGUAGE_KEY;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Language {
-    Polish,
-    English,
+// The installer and the backend use this same append-only enum and choice order.
+pub use visf_locales::Language;
+pub const DEFAULT_CHOICE: u32 = Language::English.index();
+
+fn saved_choice(text: &str) -> Option<Language> {
+    let doc = toml_edit::Document::parse(text).ok()?;
+    let index = u32::try_from(doc.get(LANGUAGE_KEY)?.as_integer()?).ok()?;
+    Some(Language::from_index(index))
 }
 
-/// Index of the default choice in `["PL", "EN"]` — English for a clean install.
-pub const DEFAULT_CHOICE: u32 = 1;
-
-impl Language {
-    pub fn from_index(index: u32) -> Self {
-        match index {
-            0 => Self::Polish,
-            _ => Self::English,
-        }
-    }
-
-    pub fn restart_notice(self) -> &'static str {
-        match self {
-            Self::Polish => "VISF: uruchom grę ponownie, żeby włączyć język polski.",
-            Self::English => "VISF: restart the game to switch to English.",
-        }
-    }
-}
-
-// PengVIn copies labels during init and then seals the registry. Read the saved
-// choice before installing anything; never re-install hooks in a UI callback.
-pub fn register(cfg: Config, callback: ConfigChoiceFn) -> Option<Language> {
+// PengVIn copies the label before it returns the first choice handle. Use the
+// saved file for that label alone. The SDK controls the actual session choice.
+pub fn register(host: Host, callback: ConfigChoiceFn) -> Option<Language> {
+    let initial = Path::new(host.data_dir())
+        .parent()
+        .and_then(Path::parent)
+        .and_then(|dir| std::fs::read_to_string(dir.join("config/visf-pengvin.toml")).ok())
+        .and_then(|text| saved_choice(&text))
+        .unwrap_or_default()
+        .catalog();
+    let options: Vec<_> = Language::ALL
+        .iter()
+        .map(|lang| lang.catalog().language_name)
+        .collect();
+    let cfg = host.config();
     let id = cfg.register_choice(
-        "intimacy.language",
-        "Język / Language",
-        "Zmiana języka moda wymaga ponownego uruchomienia gry. / Restart the game to apply.",
-        &["PL", "EN"],
+        LANGUAGE_KEY,
+        initial.language_label,
+        initial.language_help,
+        &options,
         DEFAULT_CHOICE,
         Some(callback),
         0,
@@ -46,11 +45,51 @@ mod tests {
 
     #[test]
     fn menu_order_and_invalid_fallback() {
+        assert_eq!(Language::ALL.len(), 13);
         assert_eq!(Language::from_index(0), Language::Polish);
         assert_eq!(Language::from_index(1), Language::English);
+        assert_eq!(Language::from_index(2), Language::French);
+        assert_eq!(Language::from_index(12), Language::ChineseTraditional);
+        assert_eq!(Language::from_index(13), Language::English);
         assert_eq!(Language::from_index(u32::MAX), Language::English);
         assert_eq!(Language::from_index(DEFAULT_CHOICE), Language::English);
-        assert!(Language::Polish.restart_notice().contains("ponownie"));
-        assert!(Language::English.restart_notice().contains("restart"));
+        let names: Vec<_> = Language::ALL
+            .iter()
+            .map(|lang| lang.catalog().language_name)
+            .collect();
+        assert_eq!(names[0], "Polski");
+        assert_eq!(names[1], "English");
+        assert_eq!(names[9], "日本語");
+        assert_eq!(names[12], "繁體中文");
+        for (index, &language) in Language::ALL.iter().enumerate() {
+            assert_eq!(
+                saved_choice(&format!(r#""intimacy.language" = {index}"#)),
+                Some(language)
+            );
+        }
+        assert!(
+            Language::Polish
+                .catalog()
+                .restart_notice
+                .contains("ponownie")
+        );
+        assert!(
+            Language::English
+                .catalog()
+                .restart_notice
+                .contains("restart")
+        );
+        assert_eq!(
+            saved_choice(r#""intimacy.language" = 0"#),
+            Some(Language::Polish)
+        );
+        for text in [
+            "",
+            "invalid",
+            r#""intimacy.language" = -1"#,
+            r#""intimacy.language" = 999"#,
+        ] {
+            assert_eq!(saved_choice(text).unwrap_or_default(), Language::English);
+        }
     }
 }

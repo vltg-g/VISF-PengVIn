@@ -4,6 +4,7 @@
 //! and its call site at `0x00C6_CB20`). When no scene is active or camera mode is `Game`,
 //! this hook passes straight through untouched.
 
+use crate::locale::tr;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicUsize, Ordering};
 
@@ -51,15 +52,15 @@ impl CamMode {
 
     pub fn label(self) -> String {
         match self {
-            Self::Game => "Game Camera".to_string(),
-            Self::Orbit => "Scene Free Orbit".to_string(),
+            Self::Game => tr().camera_game_camera.to_string(),
+            Self::Orbit => tr().camera_scene_free_orbit.to_string(),
             Self::Actor0Pov => {
                 POV_LABELS
                     .lock()
                     .ok()
                     .filter(|l| !l.0.is_empty())
                     .map(|l| l.0.clone())
-                    .unwrap_or_else(|| "Jason POV".to_string())
+                    .unwrap_or_else(|| tr().camera_jason_pov.to_string())
             }
             Self::Actor1Pov => {
                 POV_LABELS
@@ -67,9 +68,9 @@ impl CamMode {
                     .ok()
                     .filter(|l| !l.1.is_empty())
                     .map(|l| l.1.clone())
-                    .unwrap_or_else(|| "Mandy POV".to_string())
+                    .unwrap_or_else(|| tr().camera_mandy_pov.to_string())
             }
-            Self::CinematicSide => "Cinematic Close-Up".to_string(),
+            Self::CinematicSide => tr().camera_cinematic_close_up.to_string(),
         }
     }
 }
