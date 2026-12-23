@@ -1,5 +1,122 @@
-mod portrait_probe;
-mod portrait_capture;
+mod language;
+use language::Language;
+
+// Use exactly one locale for this session, including its own texture state and
+// capture guard. Both builds share the same SDK, host, settings and save paths.
+struct Backend {
+    start: fn(Host, usize) -> (Option<u64>, Option<u64>),
+    mouse: fn(i32, i32, i32),
+    mouse_buttons: fn(u8),
+    stop: fn(Host, Option<u64>, Option<u64>),
+}
+
+macro_rules! backend {
+    ($module:ident, $game:ident, $mouse_buttons:path) => {
+        mod $module {
+            use super::Backend;
+            mod portrait_probe {
+                use $game as intimacy;
+                include!("portrait_probe.rs");
+            }
+            mod portrait_capture {
+                use $game as intimacy;
+                include!("portrait_capture.rs");
+            }
+            pub(super) static API: Backend = Backend {
+                start: |host, base| {
+                    let art = portrait_probe::start_normal(host);
+                    let probe = portrait_probe::start(host);
+                    $game::set_strangers_capture(portrait_capture::capture);
+                    $game::install(base);
+                    (art, probe)
+                },
+                mouse: $game::on_mouse_event,
+                mouse_buttons: $mouse_buttons,
+                stop: |host, art, probe| {
+                    $game::set_strangers_enabled(false);
+                    $game::stop_strangers_capture();
+                    $game::set_strangers_art_ready(false);
+                    if let Some(handle) = art {
+                        host.world().unwatch_files(handle);
+                    }
+                    if let Some(handle) = probe {
+                        portrait_probe::stop(host, handle);
+                    }
+                },
+            };
+        }
+    };
+}
+backend!(pl, intimacy, intimacy::on_mouse_buttons);
+backend!(en, intimacy_en, intimacy_en::on_mouse_buttons);
+
+impl Language {
+    fn backend(self) -> &'static Backend {
+        match self {
+            Self::Polish => &pl::API,
+            Self::English => &en::API,
+        }
+    }
+}
+
+unsafe extern "C" fn language_changed(_: usize, _: u32, index: u32) {
+    if let Some(host) = HOST.get() {
+        host.toast(Language::from_index(index).restart_notice(), 4000);
+    }
+}
+
+#[test]
+fn locale_selects_the_matching_backend() {
+    assert!(std::ptr::eq(Language::from_index(0).backend(), &pl::API));
+    assert!(std::ptr::eq(Language::from_index(1).backend(), &en::API));
+    assert!(!std::ptr::eq(&pl::API, &en::API));
+}
+
+#[test]
+fn both_backends_receive_mouse_buttons() {
+    assert_eq!(
+        pl::API.mouse_buttons as usize,
+        intimacy::on_mouse_buttons as *const () as usize
+    );
+    assert_eq!(
+        en::API.mouse_buttons as usize,
+        intimacy_en::on_mouse_buttons as *const () as usize
+    );
+}
+
+#[test]
+fn generic_modifiers_check_both_left_and_right_win32_codes() {
+    assert_eq!(modifier_side_vks(0x10), &[0xA0, 0xA1]); // VK_SHIFT
+    assert_eq!(modifier_side_vks(0x11), &[0xA2, 0xA3]); // VK_CONTROL
+    assert_eq!(modifier_side_vks(0x12), &[0xA4, 0xA5]); // VK_MENU
+    for vk in [0x00, b'A', b'W', 0xA0, 0xA1, 0x20, 0xDC] {
+        assert!(modifier_side_vks(vk).is_empty(), "{vk:#x} is not a generic modifier");
+    }
+}
+
+#[test]
+fn saved_keybind_choice_syncs_to_ini_and_stale_preset_keeps_ini() {
+    // Clean install: no saved config yet, so every choice registers at its current value.
+    assert_eq!(keybind_sync_decision(0, 0), ChoiceSync::Noop);
+    assert_eq!(layout_sync_decision(0, 0, false), ChoiceSync::Noop);
+    assert_eq!(layout_sync_decision(0, 0, true), ChoiceSync::Noop);
+    assert_eq!(keybind_sync_decision(3, 3), ChoiceSync::Noop);
+    assert_eq!(keybind_sync_decision(6, 3), ChoiceSync::ApplySaved);
+    assert_eq!(layout_sync_decision(0, 4, false), ChoiceSync::ApplySaved);
+    assert_eq!(layout_sync_decision(0, 4, true), ChoiceSync::RefreshFromIni);
+    assert_eq!(layout_sync_decision(4, 4, true), ChoiceSync::Noop);
+}
+
+#[test]
+fn keybind_and_layout_choices_are_classified_by_config_key() {
+    assert!(is_keybind_choice("intimacy.key_move_mod"));
+    assert!(is_keybind_choice("intimacy.pad_move_mod"));
+    assert!(!is_keybind_choice("intimacy.key_preset"));
+    assert!(!is_keybind_choice("intimacy.controller_swap"));
+    assert!(is_layout_choice("intimacy.key_preset"));
+    assert!(is_layout_choice("intimacy.controller_swap"));
+    assert!(!is_layout_choice("intimacy.key_move_mod"));
+}
 
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -14,8 +131,9 @@ use pengvin_mod::detours::{
     HOOK_OK, HOOK_TAKEN, HOOK_UNSUPPORTED,
 };
 use pengvin_mod::input::{
-    PAD_A, PAD_B, PAD_DPAD_DOWN, PAD_DPAD_LEFT, PAD_DPAD_RIGHT, PAD_DPAD_UP, PAD_LEFT_SHOULDER,
-    PAD_LEFT_THUMB, PAD_MENU, PAD_RIGHT_SHOULDER, PAD_RIGHT_THUMB, PAD_VIEW, PAD_X, PAD_Y,
+    MOUSE_LEFT, MOUSE_MIDDLE, MOUSE_RIGHT, MOUSE_X1, MOUSE_X2, PAD_A, PAD_B, PAD_DPAD_DOWN,
+    PAD_DPAD_LEFT, PAD_DPAD_RIGHT, PAD_DPAD_UP, PAD_LEFT_SHOULDER, PAD_LEFT_THUMB, PAD_MENU,
+    PAD_RIGHT_SHOULDER, PAD_RIGHT_THUMB, PAD_VIEW, PAD_X, PAD_Y,
 };
 use pengvin_mod::{Host, LogLevel, NativeMod, declare_mod};
 use tracing::field::{Field, Visit};
@@ -134,8 +252,46 @@ fn read_bytes_shim(addr: usize, out: &mut [u8]) -> bool {
     HOST.get().is_some_and(|h| h.memory().read(addr, out))
 }
 
+fn mouse_button_mask(vk: u8) -> u32 {
+    match vk {
+        0x01 => MOUSE_LEFT,
+        0x02 => MOUSE_RIGHT,
+        0x04 => MOUSE_MIDDLE,
+        0x05 => MOUSE_X1,
+        0x06 => MOUSE_X2,
+        _ => 0,
+    }
+}
+
+/// Left/right virtual-key codes of a generic Win32 modifier. PengVIn on Linux reports modifiers
+/// only as their side-specific codes (`0xA0`/`0xA1` Shift, `0xA2`/`0xA3` Ctrl, `0xA4`/`0xA5` Alt)
+/// and never the generic `VK_SHIFT`/`VK_CONTROL`/`VK_MENU` that keybinds like `kb_move_mod = Shift`
+/// or `Ctrl+E` test for, so a generic query must check both sides.
+fn modifier_side_vks(vk: u8) -> &'static [u8] {
+    match vk {
+        0x10 => &[0xA0, 0xA1], // VK_SHIFT -> VK_LSHIFT | VK_RSHIFT
+        0x11 => &[0xA2, 0xA3], // VK_CONTROL -> VK_LCONTROL | VK_RCONTROL
+        0x12 => &[0xA4, 0xA5], // VK_MENU (Alt) -> VK_LMENU | VK_RMENU
+        _ => &[],
+    }
+}
+
 fn key_down_shim(vk: u8) -> bool {
-    HOST.get().is_some_and(|h| h.input().is_key_down(vk))
+    let mask = mouse_button_mask(vk);
+    if mask != 0 {
+        return HOST.get().is_some_and(|h| {
+            let table = h.raw().input_more;
+            (unsafe { (table.mouse_buttons)(table.ctx) } & mask) != 0
+        });
+    }
+    let sides = modifier_side_vks(vk);
+    HOST.get().is_some_and(|h| {
+        if sides.is_empty() {
+            h.input().is_key_down(vk)
+        } else {
+            sides.iter().any(|&side| h.input().is_key_down(side))
+        }
+    })
 }
 
 fn window_focused_shim() -> bool {
@@ -306,10 +462,54 @@ unsafe extern "C" fn on_bool_change(user: usize, _id: u32, value: bool) {
 
 unsafe extern "C" fn on_choice_change(user: usize, _id: u32, index: u32) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
-        if let Some(entry) = MIRRORED_CHOICES.get().and_then(|v| v.get(user)) {
+        if let Some(entry) = MIRRORED_CHOICES.get().and_then(|v| v.get(user))
+            && entry.get() != index as usize
+        {
             entry.set(index as usize);
         }
     }));
+}
+
+/// Choices backed by `intimacy-keys.ini` (KB+M `intimacy.key_*` and controller `intimacy.pad_*`),
+/// excluding the layout presets that rewrite the whole file.
+fn is_keybind_choice(key: &str) -> bool {
+    !is_layout_choice(key) && (key.starts_with("intimacy.key_") || key.starts_with("intimacy.pad_"))
+}
+
+/// Choices that rewrite every entry in `intimacy-keys.ini` at once (all KB+M keys, or all pad
+/// binds), so a preset saved in PengVIn's config next to newer keybind values is stale.
+fn is_layout_choice(key: &str) -> bool {
+    key == "intimacy.key_preset" || key == "intimacy.controller_swap"
+}
+
+/// What the startup mirror does for one choice whose saved PengVIn config index (`saved`) differs
+/// from the value `intimacy-keys.ini` holds now (`cur`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ChoiceSync {
+    /// Both agree (or the config never saved this choice): nothing to do.
+    Noop,
+    /// The config is the source of truth: apply `saved` (e.g. `kb_move_mod = Mouse4` picked in
+    /// PengVIn's Mod Menu) to `intimacy-keys.ini`.
+    ApplySaved,
+    /// Keep the ini value and refresh the saved config entry from it instead.
+    RefreshFromIni,
+}
+
+fn keybind_sync_decision(saved: usize, cur: usize) -> ChoiceSync {
+    if saved == cur { ChoiceSync::Noop } else { ChoiceSync::ApplySaved }
+}
+
+/// A layout preset saved in the config is only applied when the config holds no pending keybind
+/// edits; otherwise the keybinds were chosen after the preset (or the preset value is a stale
+/// title-side persist) and resetting the whole ini from it would discard them.
+fn layout_sync_decision(saved: usize, cur: usize, keybind_edits_applied: bool) -> ChoiceSync {
+    if saved == cur {
+        ChoiceSync::Noop
+    } else if keybind_edits_applied {
+        ChoiceSync::RefreshFromIni
+    } else {
+        ChoiceSync::ApplySaved
+    }
 }
 
 fn mirror_switches_to_pengvin_config(host: Host) {
@@ -321,6 +521,7 @@ fn mirror_switches_to_pengvin_config(host: Host) {
     let cfg = host.config();
     let mut count = 0usize;
     let mut applied = 0usize;
+    let mut keys_applied = 0usize;
     if let Some(list) = MIRRORED_SWITCHES.get() {
         for (idx, entry) in list.iter().enumerate() {
             let cur = entry.get();
@@ -344,6 +545,10 @@ fn mirror_switches_to_pengvin_config(host: Host) {
         }
     }
     if let Some(list) = MIRRORED_CHOICES.get() {
+        // Register every choice first (the host restores the saved config values into the
+        // registry here), then sync keybinds before presets: a keybind picked in PengVIn's
+        // Mod Menu must win over a stale preset saved next to it.
+        let mut regs: Vec<(&ChoiceEntry, u32, usize)> = Vec::with_capacity(list.len());
         for (idx, entry) in list.iter().enumerate() {
             let owned = entry.values();
             if owned.is_empty() {
@@ -360,16 +565,68 @@ fn mirror_switches_to_pengvin_config(host: Host) {
                 Some(on_choice_change),
                 idx,
             ) {
-                let is_keybind = entry.key.starts_with("intimacy.key_")
-                    || entry.key.starts_with("intimacy.pad_");
-                if !is_keybind {
-                    let saved = (cfg.get_choice(id) as usize).min(refs.len() - 1);
-                    if saved != cur {
-                        entry.set(saved);
-                        applied += 1;
-                    }
-                }
+                regs.push((entry, id, refs.len()));
                 count += 1;
+            }
+        }
+
+        // Pass 1: keybinds -> `intimacy-keys.ini`.
+        for &(entry, id, len) in &regs {
+            if !is_keybind_choice(entry.key) {
+                continue;
+            }
+            let cur = entry.get().min(len - 1);
+            let saved = (cfg.get_choice(id) as usize).min(len - 1);
+            if keybind_sync_decision(saved, cur) != ChoiceSync::ApplySaved {
+                continue;
+            }
+            entry.set(saved);
+            if entry.get() == saved {
+                applied += 1;
+                keys_applied += 1;
+            } else {
+                // That index no longer selects a bind (e.g. it pointed at the "Własny (...)"
+                // placeholder); keep the ini and refresh the config from it.
+                let now = entry.get().min(len - 1);
+                let _ = cfg.set_choice(id, now as u32);
+                host.log(
+                    LogLevel::Warn,
+                    &format!(
+                        "visf-pengvin: saved keybind {} = {} not applicable, keeping {}",
+                        entry.key, saved, now
+                    ),
+                );
+            }
+        }
+
+        // Pass 2: layout presets and every other choice.
+        for &(entry, id, len) in &regs {
+            if is_keybind_choice(entry.key) {
+                continue;
+            }
+            let cur = entry.get().min(len - 1);
+            let saved = (cfg.get_choice(id) as usize).min(len - 1);
+            let decision = if is_layout_choice(entry.key) {
+                layout_sync_decision(saved, cur, keys_applied > 0)
+            } else {
+                layout_sync_decision(saved, cur, false)
+            };
+            match decision {
+                ChoiceSync::Noop => {}
+                ChoiceSync::ApplySaved => {
+                    entry.set(saved);
+                    applied += 1;
+                }
+                ChoiceSync::RefreshFromIni => {
+                    let _ = cfg.set_choice(id, cur as u32);
+                    host.log(
+                        LogLevel::Info,
+                        &format!(
+                            "visf-pengvin: saved preset {} = {} predates the keybinds applied from the config; keeping {}",
+                            entry.key, saved, cur
+                        ),
+                    );
+                }
             }
         }
     }
@@ -380,12 +637,13 @@ fn mirror_switches_to_pengvin_config(host: Host) {
     host.log(
         LogLevel::Info,
         &format!(
-            "visf-pengvin: mirrored {count} setting(s) into Pause -> Settings -> PengVIn -> Mods (applied={applied} value(s), intimacy.enabled={enabled_now:?})"
+            "visf-pengvin: mirrored {count} setting(s) into Pause -> Settings -> PengVIn -> Mods (applied={applied} value(s), keybinds={keys_applied}, intimacy.enabled={enabled_now:?})"
         ),
     );
 }
 
 struct VisfPengvinMod {
+    backend: &'static Backend,
     host: Host,
     portrait_probe: Option<u64>,
     strangers_art: Option<u64>,
@@ -431,31 +689,25 @@ impl NativeMod for VisfPengvinMod {
             ),
         );
 
-        let strangers_art = portrait_probe::start_normal(host);
-        let portrait_probe = portrait_probe::start(host);
-        intimacy::set_strangers_capture(portrait_capture::capture);
-        intimacy::install(base);
+        let language = language::register(host.config(), language_changed)
+            .ok_or_else(|| "VISF: could not register intimacy.language".to_owned())?;
+        host.log(LogLevel::Info, &format!("VISF active language: {language:?}"));
+        let backend = language.backend();
+        let (strangers_art, portrait_probe) = (backend.start)(host, base);
         mirror_switches_to_pengvin_config(host);
         host.log(LogLevel::Info, "visf-pengvin: intimacy::install finished");
 
-        Ok(Self { host, portrait_probe, strangers_art })
+        Ok(Self { host, backend, portrait_probe, strangers_art })
     }
 
-    fn on_mouse(&self, _buttons: u8, dx: i32, dy: i32, wheel: i32) -> bool {
-        intimacy::on_mouse_event(dx, dy, wheel);
+    fn on_mouse(&self, buttons: u8, dx: i32, dy: i32, wheel: i32) -> bool {
+        (self.backend.mouse_buttons)(buttons);
+        (self.backend.mouse)(dx, dy, wheel);
         false
     }
 
     fn shutdown(&self) {
-        intimacy::set_strangers_enabled(false);
-        intimacy::stop_strangers_capture();
-        intimacy::set_strangers_art_ready(false);
-        if let Some(handle) = self.strangers_art {
-            self.host.world().unwatch_files(handle);
-        }
-        if let Some(handle) = self.portrait_probe {
-            portrait_probe::stop(self.host, handle);
-        }
+        (self.backend.stop)(self.host, self.strangers_art, self.portrait_probe);
         if let Some(mutex) = DETOUR_HANDLES.get()
             && let Ok(mut handles) = mutex.lock()
         {

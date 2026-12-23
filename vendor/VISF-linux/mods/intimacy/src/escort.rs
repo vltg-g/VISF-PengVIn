@@ -3563,7 +3563,7 @@ fn compute_desired_prompts(
                 || (st.client_veh != 0
                     && entity_world_pos(st.client_veh).is_some_and(|vp| ppos.dist_2d(vp) <= 4.8));
             if in_veh.is_none() && near_client {
-                return (Some("Negotiate with Client"), Some("Wave Client Off"), None);
+                return (Some("Ustal cenę z klientem"), Some("Odpraw klienta"), None);
             }
         }
         SolicitPhase::FollowToCar => {
@@ -3571,13 +3571,13 @@ fn compute_desired_prompts(
                 && st.client_veh != 0
                 && entity_world_pos(st.client_veh).is_some_and(|vp| ppos.dist_2d(vp) <= 5.5)
             {
-                return (Some("Get In Passenger Seat"), None, None);
+                return (Some("Usiądź na miejscu pasażera"), None, None);
             }
             return (None, None, None);
         }
         SolicitPhase::DrivingToSpot => {
             if in_veh == Some(st.client_veh) && !st.park_early_requested {
-                return (None, Some("Tell Client to Park Here"), None);
+                return (None, Some("Poproś, żeby tu zaparkował"), None);
             }
             return (None, None, None);
         }
@@ -3588,11 +3588,11 @@ fn compute_desired_prompts(
             {
                 // Inside parked car: keep `[Y / F]` completely free so Lucia can step out normally!
                 let sec_label = match st.spot_secondary_target.map(|t| t.kind) {
-                    Some(FurnitureKind::TruckBed) => Some("Truck Bed with Client"),
-                    Some(FurnitureKind::CarRear) => Some("Backseat with Client"),
+                    Some(FurnitureKind::TruckBed) => Some("Na pace z klientem"),
+                    Some(FurnitureKind::CarRear) => Some("Z tyłu z klientem"),
                     _ => None,
                 };
-                return (None, Some("Front Seat with Client"), sec_label);
+                return (None, Some("Z przodu z klientem"), sec_label);
             }
             if in_veh.is_none()
                 && st.client_ped != 0
@@ -3600,19 +3600,19 @@ fn compute_desired_prompts(
                 && entity_world_pos(st.client_ped).is_some_and(|cp| ppos.dist_2d(cp) <= 6.5)
             {
                 let prim_label = match st.spot_primary_target.map(|t| t.kind) {
-                    Some(FurnitureKind::CarHood) => "Use Car Hood with Client",
-                    Some(FurnitureKind::CarTrunk) => "Use Car Trunk with Client",
-                    Some(FurnitureKind::TruckBed) => "Use Truck Bed with Client",
-                    Some(FurnitureKind::CarSide) => "Use Car Side with Client",
-                    Some(FurnitureKind::Wall) => "Use Wall with Client",
-                    Some(FurnitureKind::Bed) => "Use Bed with Client",
-                    Some(FurnitureKind::Couch) => "Use Couch with Client",
-                    Some(FurnitureKind::Chair) => "Use Chair with Client",
-                    Some(FurnitureKind::Table) => "Use Table with Client",
-                    Some(FurnitureKind::Counter) => "Use Counter with Client",
-                    _ => "Start with Client",
+                    Some(FurnitureKind::CarHood) => "Użyj maski auta z klientem",
+                    Some(FurnitureKind::CarTrunk) => "Użyj bagażnika z klientem",
+                    Some(FurnitureKind::TruckBed) => "Wejdź z klientem na pakę",
+                    Some(FurnitureKind::CarSide) => "Stań z klientem przy aucie",
+                    Some(FurnitureKind::Wall) => "Podejdź z klientem do ściany",
+                    Some(FurnitureKind::Bed) => "Przejdź z klientem do łóżka",
+                    Some(FurnitureKind::Couch) => "Usiądź z klientem na kanapie",
+                    Some(FurnitureKind::Chair) => "Użyj krzesła z klientem",
+                    Some(FurnitureKind::Table) => "Użyj stołu z klientem",
+                    Some(FurnitureKind::Counter) => "Użyj blatu z klientem",
+                    _ => "Zacznij z klientem",
                 };
-                return (Some(prim_label), None, Some("Cancel & Send Client Away"));
+                return (Some(prim_label), None, Some("Anuluj i odpraw klienta"));
             }
             return (None, None, None);
         }

@@ -484,7 +484,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_SPEND_TIME,
             PRIMARY_Y_HASHES,
-            "Spend Time With Mandy",
+            "Spędź czas z Mandy",
             Some(0),
         );
         mgr.slots[1].ptr = create_and_register_slot(
@@ -492,7 +492,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_SEND_HOME,
             SECONDARY_X_HASHES,
-            "Send Mandy Home",
+            "Odeślij Mandy do domu",
             Some(1),
         );
         mgr.slots[2].ptr = create_and_register_slot(
@@ -500,7 +500,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_PHONE_BOOK,
             PHONE_ACCEPT_HASHES,
-            "Text to Book",
+            "Napisz, żeby się umówić",
             None,
         );
         mgr.slots[3].ptr = create_and_register_slot(
@@ -508,7 +508,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_FURNITURE,
             PRIMARY_Y_HASHES,
-            "Use Bed with Mandy",
+            "Przejdź do łóżka z Mandy",
             None,
         );
         mgr.slots[4].ptr = create_and_register_slot(
@@ -516,7 +516,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_CAR_PRIMARY,
             SECONDARY_X_HASHES,
-            "Use Front Seat with Mandy",
+            "Usiądź z Mandy z przodu",
             None,
         );
         mgr.slots[5].ptr = create_and_register_slot(
@@ -524,7 +524,7 @@ fn ensure_initialized(mgr: &mut PromptManager, base: usize) -> bool {
             sys,
             PROMPT_ID_CAR_SECONDARY,
             CAR_SECONDARY_B_HASHES,
-            "Use Backseat with Mandy",
+            "Usiądź z Mandy z tyłu",
             None,
         );
         mgr.slots[6].ptr = create_and_register_slot(

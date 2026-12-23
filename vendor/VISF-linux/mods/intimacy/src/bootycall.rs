@@ -2377,13 +2377,13 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
                         .client_request_kind
                         .map_or("VIP Incall", |k| k.short_label());
                     format!(
-                        "Head back to your Crosstown apartment — {} will meet you there for {} (+${}).",
+                        "Wróć do mieszkania w Crosstown. Na miejscu spotkasz się z klientem: {}. Usługa: {} (+${}).",
                         next_spec.display_name, req, next_spec.rate_usd
                     )
                 } else {
-                    let pron = if next_spec.is_male() { "him" } else { "her" };
+                    let pron = if next_spec.is_male() { "go" } else { "ją" };
                     format!(
-                        "{} is waiting outside {} — go pick {pron} up.",
+                        "{} czeka na miejscu: {}. Odbierz {pron}.",
                         next_spec.display_name, next_spec.pickup_area_name
                     )
                 };
@@ -2476,8 +2476,8 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
                             CRIB_PROMPTS_VISIBLE.store(false, Ordering::Release);
                             DISMISS_PROMPT_VISIBLE.store(false, Ordering::Release);
                             FURNITURE_PROMPT_VISIBLE.store(true, Ordering::Release);
-                            let p_lbl = format!("Use {} with {partner_name}", prim.kind.prompt_noun());
-                            let s_lbl = sec.map(|t| format!("Use {} with {partner_name}", t.kind.prompt_noun()));
+                            let p_lbl = furniture_label(prim.kind, partner_name);
+                            let s_lbl = sec.map(|t| furniture_label(t.kind, partner_name));
                             crate::prompt::set_furniture_prompts(
                                 Some(&p_lbl),
                                 s_lbl.as_deref(),
@@ -2495,7 +2495,7 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
                             } else {
                                 kb.get_pad(crate::keybinds::PadAction::SpendTime)
                             };
-                            let p_lbl = format!("Spend Time With {partner_name}");
+                            let p_lbl = format!("Spędź czas: {partner_name}");
                             crate::prompt::set_prompts_with_binds(
                                 Some(&p_lbl),
                                 primary_bind,
@@ -2891,11 +2891,11 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
             match mode {
                 SpawnMode::PickupAtMandyHouse => {
                     if existing_blip_id == 0 {
-                        let obj_pron = if spec.is_male() { "him" } else { "her" };
+                        let obj_pron = if spec.is_male() { "go" } else { "ją" };
                         crate::undress::request_toast(
                             &spec.display_name.to_uppercase(),
                             &format!(
-                                "{} is waiting outside {} — go pick {obj_pron} up.",
+                                "{} czeka na miejscu: {}. Odbierz {obj_pron}.",
                                 spec.display_name, spec.pickup_area_name
                             ),
                             5.0,
@@ -2925,19 +2925,19 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
                         ppos.z,
                         ppos.dist(spawn_pos),
                     );
-                    let subj_pron = if spec.is_male() { "he's" } else { "she's" };
+
                     let arrival_msg = if spec.is_paying_client {
                         let req = spec
                             .client_request_kind
                             .map_or("VIP Incall", |k| k.short_label());
                         format!(
-                            "{} just got to your place for {} (+${})!",
+                            "{} jest już u ciebie. Usługa: {} (+${})!",
                             spec.display_name, req, spec.rate_usd
                         )
                     } else if st.apt_exit_door.is_some() {
-                        format!("{} just got to your place — {subj_pron} heading in.", spec.display_name)
+                        format!("{} jest już na miejscu i właśnie wchodzi.", spec.display_name)
                     } else {
-                        format!("{} just pulled up outside your place — {subj_pron} heading over.", spec.display_name)
+                        format!("{} jest już pod domem i idzie do ciebie.", spec.display_name)
                     };
                     crate::undress::request_toast(&spec.display_name.to_uppercase(), &arrival_msg, 5.0);
                     st.phase = Phase::Following {
@@ -3001,18 +3001,18 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
                         .map_or("VIP Incall", |k| k.short_label());
                     if at_safe_now {
                         format!(
-                            "{} is here at your place for {} (+${})!",
+                            "{} jest już u ciebie. Usługa: {} (+${})!",
                             spec.display_name, req, spec.rate_usd
                         )
                     } else {
                         format!(
-                            "{} met you outside — bring him inside your apartment for {} (+${})!",
+                            "{} czeka przed domem. Zaproś go do środka. Usługa: {} (+${})!",
                             spec.display_name, req, spec.rate_usd
                         )
                     }
                 } else {
-                    let obj_pron = if spec.is_male() { "him" } else { "her" };
-                    format!("{} is coming with you — take {obj_pron} back to your place.", spec.display_name)
+                    let obj_pron = if spec.is_male() { "go" } else { "ją" };
+                    format!("{} idzie z tobą. Zabierz {obj_pron} do siebie.", spec.display_name)
                 };
                 crate::undress::request_toast(&spec.display_name.to_uppercase(), &arrive_msg, 5.0);
                 tracing::info!("intimacy/bootycall: Jason arrived for '{}' pickup (dist={dist:.1}m) -> Following", spec.display_name);
@@ -3052,7 +3052,7 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
             if dist > ABANDON_FOLLOW_DIST_M {
                 crate::undress::request_toast(
                     &spec.display_name.to_uppercase(),
-                    &format!("You left {} behind.", spec.display_name),
+                    &format!("Zostań bliżej: {}.", spec.display_name),
                     4.0,
                 );
                 unsafe { cleanup_all_locked(&mut st, true, "left companion > 450m behind") };
@@ -3303,7 +3303,7 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
                         kb.get_pad(crate::keybinds::PadAction::SendHome),
                     )
                 };
-                let s_dismiss_lbl = format!("Send {} Home", spec.display_name);
+                let s_dismiss_lbl = dismiss_label(spec.display_name);
                 let on_foot_near = jason_veh.is_none() && mandy_veh.is_none() && dist <= CRIB_PROMPT_DIST_M;
                 let player_yaw = crate::rva::entity_yaw(player);
                 let target = if actions_allowed {
@@ -3329,8 +3329,8 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
                     CRIB_PROMPTS_VISIBLE.store(false, Ordering::Release);
                     DISMISS_PROMPT_VISIBLE.store(show_dismiss, Ordering::Release);
                     FURNITURE_PROMPT_VISIBLE.store(true, Ordering::Release);
-                    let p_lbl = format!("Use {} with {}", prim.kind.prompt_noun(), spec.display_name);
-                    let s_lbl = sec.map(|t| format!("Use {} with {}", t.kind.prompt_noun(), spec.display_name));
+                    let p_lbl = furniture_label(prim.kind, spec.display_name);
+                    let s_lbl = sec.map(|t| furniture_label(t.kind, spec.display_name));
                     let dismiss_arg = show_dismiss.then_some((s_dismiss_lbl.as_str(), secondary_bind));
                     crate::prompt::set_furniture_prompts(Some(&p_lbl), s_lbl.as_deref(), prim.kind.is_car(), dismiss_arg);
                 } else if show_base_crib_prompts {
@@ -3338,9 +3338,9 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
                     CRIB_PROMPTS_VISIBLE.store(true, Ordering::Release);
                     DISMISS_PROMPT_VISIBLE.store(true, Ordering::Release);
                     let p_lbl = if spec.is_paying_client {
-                        format!("Entertain {} (Dance / VIP)", spec.display_name)
+                        format!("Zabaw klienta: {} (taniec / VIP)", spec.display_name)
                     } else {
-                        format!("Spend Time With {}", spec.display_name)
+                        format!("Spędź czas: {}", spec.display_name)
                     };
                     crate::prompt::set_prompts_with_binds(
                         Some(&p_lbl),
@@ -3505,6 +3505,37 @@ pub unsafe fn pump_script_thread_locked(now_ms: u64) {
     }
 }
 
+fn dismiss_label(name: &str) -> String {
+    format!("Odeślij do domu: {name}")
+}
+
+fn furniture_label(kind: crate::furniture_catalog::FurnitureKind, name: &str) -> String {
+    format!("{}: {name}", kind.action_label())
+}
+
+fn departure_message(name: &str, male: bool, paid: i64) -> String {
+    let who = if male { "niego" } else { "niej" };
+    if paid > 0 {
+        format!("{name} wraca do domu. Zapłacono ${paid}. Możesz znów do {who} napisać.")
+    } else {
+        format!("{name} wraca do domu. W każdej chwili możesz do {who} napisać.")
+    }
+}
+
+#[test]
+fn companion_polish_prompts() {
+    use crate::furniture_catalog::FurnitureKind;
+    assert_eq!(dismiss_label("Vicki"), "Odeślij do domu: Vicki");
+    assert_eq!(furniture_label(FurnitureKind::Chair, "Vicki"), "Użyj krzesła: Vicki");
+    assert_eq!(departure_message("Vicki", false, 0), "Vicki wraca do domu. W każdej chwili możesz do niej napisać.");
+    assert_eq!(departure_message("Alex", true, 250), "Alex wraca do domu. Zapłacono $250. Możesz znów do niego napisać.");
+    for id in 1..=12 {
+        let kind = FurnitureKind::from_tag(id).unwrap();
+        assert_ne!(kind.action_label(), kind.prompt_noun());
+        assert!(furniture_label(kind, "Vicki").ends_with(": Vicki"));
+    }
+}
+
 fn start_dismissal_locked(
     st: &mut BootycallState,
     mandy: usize,
@@ -3602,27 +3633,20 @@ fn start_dismissal_locked(
         }
     }
 
-    let subj_pron = if spec.is_male() { "he's" } else { "she's" };
-    let obj_pron = if spec.is_male() { "him" } else { "her" };
     let toast_body = if spec.is_paying_client {
         if st.client_paid_base {
             format!(
-                "{} headed out happy — open Fappages anytime to take another client.",
+                "{} wychodzi zadowolony. Na Fappages możesz przyjąć kolejnego klienta.",
                 spec.display_name
             )
         } else {
             format!(
-                "{} headed home. Open Fappages anytime to take another client.",
+                "{} wraca do domu. Na Fappages możesz przyjąć kolejnego klienta.",
                 spec.display_name
             )
         }
-    } else if paid_usd > 0 {
-        format!(
-            "Paid {} ${} — {subj_pron} heading home. Hit {obj_pron} up again anytime.",
-            spec.display_name, paid_usd
-        )
     } else {
-        format!("{} is heading home. Hit {obj_pron} up again anytime.", spec.display_name)
+        departure_message(spec.display_name, spec.is_male(), paid_usd)
     };
     crate::undress::request_toast(&spec.display_name.to_uppercase(), &toast_body, 4.0);
     st.phase = Phase::Dismissing {

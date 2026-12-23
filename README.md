@@ -15,6 +15,7 @@ VISF (VI Sex Framework) is a native paired-animation framework for an Xbox title
 ## Port Differences (vs. Windows VODKA / LARP)
 
 - **Configuration:** There is no VISF page inside the in-game pause menu. Configure the mod in **PengVIn Launcher → Mods** or via `config/visf-pengvin.toml` (synced automatically to `intimacy-keys.ini` on launch).
+- **Language:** English is the default. Choose **PL** or **EN** under **Język / Language** in **PengVIn Launcher → Mods**, then restart the game to apply the change.
 - **Input & Mouse:** Fixed scroll wheel zoom, mouse button mapping (`LMB`/`RMB`/`MMB`/`Mouse4`/`Mouse5`), and `Shift`/`Ctrl`/`Alt` modifier mapping in `key_down_shim`.
 - **Haptics:** Direct USB DualSense haptics and adaptive triggers are not included (standard controller input via `ioPad` works).
 - **Strangers Portraits:** Uses `card_grab` instead of Windows Graphics Capture (WGC).
@@ -25,7 +26,7 @@ VISF (VI Sex Framework) is a native paired-animation framework for an Xbox title
 ## Current Features (v0.1.25-wip Base)
 
 - **Movable Cameras** — During a scene, tap `LB + RB` or `F6` to cycle to either POV or Cinematic Close-Up. Release the bumpers, then look around with the right stick and zoom with `LT` / `RT`. On PC, use the mouse and scroll wheel.
-- **Free Scene Movement** — Off by default. Enable it in `config/visf-pengvin.toml` / **PengVIn Launcher → Mods** to move the whole scene through walls, furniture and floors. With Whole Scene selected, press `RB` + left stick click or `Numpad 5` to reset.
+- **Free Scene Movement** — On by default. Configure it in `config/visf-pengvin.toml` / **PengVIn Launcher → Mods** to move the whole scene through walls, furniture and floors. With Whole Scene selected, press `RB` + left stick click or `Numpad 5` to reset.
 - **Partner Prompts** — Toggle **Jason & Lucia Prompts** in **PengVIn Launcher → Mods** / config to show or hide Spend Time and partner prompts at furniture, by walls, and inside or near parked cars. Defaults to on. You can still send an invited partner home, use manual shortcuts, and interact with other contacts.
 
 ### Dedicated SFM First-Person POV Pack (`sfm_pov_pack`, 7 Positions) & Whole-Pack Skipping Hotkeys

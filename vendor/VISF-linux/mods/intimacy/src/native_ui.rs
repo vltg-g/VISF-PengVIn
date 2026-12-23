@@ -114,30 +114,30 @@ pub fn register_labels() {
     bbc_mods::pause_entries::set_label(TXT_KITCHEN_TITLE, Some(c"MANDY"));
     bbc_mods::pause_entries::set_label(
         TXT_KITCHEN_BODY,
-        Some(c"Mandy opens the cigar box in the kitchen and leans in close. How do you want to spend time with her?"),
+        Some(c"Mandy otwiera pudełko cygar w kuchni i przysuwa się do ciebie. Jak chcesz spędzić z nią czas?"),
     );
     bbc_mods::pause_entries::set_label(
         TXT_CRIB_BODY,
-        Some(c"Mandy leans in close at your place. How do you want to spend time with her?"),
+        Some(c"Mandy przysuwa się do ciebie. Jak chcesz spędzić z nią czas?"),
     );
-    bbc_mods::pause_entries::set_label(TXT_CHOICE_BIKINI, Some(c"Have Sex (Her Bikini)"));
-    bbc_mods::pause_entries::set_label(TXT_CHOICE_KEEP_OUTFIT, Some(c"Have Sex (Her Outfit)"));
-    bbc_mods::pause_entries::set_label(TXT_CHOICE_KEEP_OUTFITS_MALE, Some(c"Have Sex (Keep Outfits)"));
-    bbc_mods::pause_entries::set_label(TXT_CHOICE_NUDE, Some(c"Have Sex (Completely Nude)"));
-    bbc_mods::pause_entries::set_label(TXT_CHOICE_DECLINE, Some(c"Not Now"));
+    bbc_mods::pause_entries::set_label(TXT_CHOICE_BIKINI, Some(c"Seks (w bikini)"));
+    bbc_mods::pause_entries::set_label(TXT_CHOICE_KEEP_OUTFIT, Some(c"Seks (w ubraniu)"));
+    bbc_mods::pause_entries::set_label(TXT_CHOICE_KEEP_OUTFITS_MALE, Some(c"Seks (w ubraniach)"));
+    bbc_mods::pause_entries::set_label(TXT_CHOICE_NUDE, Some(c"Seks (nago)"));
+    bbc_mods::pause_entries::set_label(TXT_CHOICE_DECLINE, Some(c"Nie teraz"));
     bbc_mods::pause_entries::set_label(TXT_ESCORT_TITLE, Some(c"FAPPAGES"));
     bbc_mods::pause_entries::set_label(
         TXT_ESCORT_BODY,
-        Some(c"She leans in close at your place. How do you want to spend time with her?"),
+        Some(c"Przysuwa się do ciebie. Jak chcesz spędzić z nią czas?"),
     );
-    bbc_mods::pause_entries::set_label(TXT_STREET_TITLE, Some(c"STREET CLIENT"));
+    bbc_mods::pause_entries::set_label(TXT_STREET_TITLE, Some(c"KLIENT Z ULICY"));
     bbc_mods::pause_entries::set_label(
         TXT_STREET_BODY,
-        Some(c"The driver rolls down his window and asks what you're offering. Set your rate:"),
+        Some(c"Kierowca opuszcza szybę i pyta o ofertę. Podaj cenę:"),
     );
-    bbc_mods::pause_entries::set_label(TXT_STREET_KEEP_OUTFIT, Some(c"Car Session (Keep Outfit) - $200"));
-    bbc_mods::pause_entries::set_label(TXT_STREET_NAKED, Some(c"Car Session (Naked) - $350"));
-    bbc_mods::pause_entries::set_label(TXT_STREET_DECLINE, Some(c"Wave Him Off"));
+    bbc_mods::pause_entries::set_label(TXT_STREET_KEEP_OUTFIT, Some(c"W aucie (w ubraniu) - $200"));
+    bbc_mods::pause_entries::set_label(TXT_STREET_NAKED, Some(c"W aucie (nago) - $350"));
+    bbc_mods::pause_entries::set_label(TXT_STREET_DECLINE, Some(c"Odpraw go"));
     bbc_mods::pause_entries::set_label(TXT_FLIRT_TITLE, Some(c"FLIRT"));
     bbc_mods::pause_entries::set_label(TXT_FLIRT_BODY, Some(c"She catches your eye. How do you play it?"));
     bbc_mods::pause_entries::set_label(TXT_FLIRT_SMOOTH, Some(c"Smooth Flirt (Safer)"));
@@ -150,7 +150,7 @@ pub fn register_labels() {
     );
     bbc_mods::pause_entries::set_label(TXT_CLUB_CLOCKIN_LINGERIE, Some(c"Clock In (Stage Lingerie)"));
     bbc_mods::pause_entries::set_label(TXT_CLUB_CLOCKIN_KEEP, Some(c"Clock In (Keep Current Outfit)"));
-    bbc_mods::pause_entries::set_label(TXT_CLUB_CLOCKIN_CANCEL, Some(c"Not Now"));
+    bbc_mods::pause_entries::set_label(TXT_CLUB_CLOCKIN_CANCEL, Some(c"Nie teraz"));
     bbc_mods::pause_entries::set_label(TXT_CLUB_OFFER_TITLE, Some(c"PRIVATE DANCE"));
     bbc_mods::pause_entries::set_label(
         TXT_CLUB_OFFER_BODY,
@@ -176,9 +176,9 @@ pub fn register_labels() {
     bbc_mods::pause_entries::set_label(TXT_LUCIA_LISTING_VIP, Some(c"Włącz — stawki VIP ($400-$750)"));
     bbc_mods::pause_entries::set_label(TXT_LUCIA_LISTING_PAUSE, Some(c"Wstrzymaj ogłoszenie (offline)"));
     bbc_mods::pause_entries::set_label(TXT_INCALL_COUCH_TITLE, Some(c"APARTMENT CLIENT"));
-    bbc_mods::pause_entries::set_label(TXT_INCALL_COUCH_CANCEL, Some(c"Not Now"));
+    bbc_mods::pause_entries::set_label(TXT_INCALL_COUCH_CANCEL, Some(c"Nie teraz"));
     bbc_mods::pause_entries::set_label(TXT_INCALL_STAND_TITLE, Some(c"APARTMENT CLIENT"));
-    bbc_mods::pause_entries::set_label(TXT_INCALL_STAND_CANCEL, Some(c"Not Now"));
+    bbc_mods::pause_entries::set_label(TXT_INCALL_STAND_CANCEL, Some(c"Nie teraz"));
 }
 
 /// Maps a `UI_EVENT_CHANNEL_FEED` hash payload to a `KitchenChoice`.
@@ -228,9 +228,9 @@ pub fn open_companion_crib_choice_modal(display_name: &str, is_mandy: bool, is_m
     if let Ok(title) = std::ffi::CString::new(display_name.to_uppercase()) {
         bbc_mods::pause_entries::set_label(TXT_ESCORT_TITLE, Some(Box::leak(title.into_boxed_c_str())));
     }
-    let pronoun = if is_male_partner { "him" } else { "her" };
+    let pronoun = if is_male_partner { "nim" } else { "nią" };
     if let Ok(body) = std::ffi::CString::new(format!(
-        "{display_name} leans in close at your place. How do you want to spend time with {pronoun}?"
+        "{display_name} przysuwa się do ciebie. Jak chcesz spędzić z {pronoun} czas?"
     )) {
         bbc_mods::pause_entries::set_label(TXT_ESCORT_BODY, Some(Box::leak(body.into_boxed_c_str())));
     }
@@ -256,10 +256,10 @@ pub fn open_street_escort_modal(keep_outfit_usd: u32, naked_usd: u32) {
     if is_modal_open() {
         return;
     }
-    if let Ok(a) = std::ffi::CString::new(format!("Car Session (Keep Outfit) - ${keep_outfit_usd}")) {
+    if let Ok(a) = std::ffi::CString::new(format!("W aucie (w ubraniu) - ${keep_outfit_usd}")) {
         bbc_mods::pause_entries::set_label(TXT_STREET_KEEP_OUTFIT, Some(Box::leak(a.into_boxed_c_str())));
     }
-    if let Ok(o) = std::ffi::CString::new(format!("Car Session (Naked) - ${naked_usd}")) {
+    if let Ok(o) = std::ffi::CString::new(format!("W aucie (nago) - ${naked_usd}")) {
         bbc_mods::pause_entries::set_label(TXT_STREET_NAKED, Some(Box::leak(o.into_boxed_c_str())));
     }
     PENDING_CHOICE.store(CHOICE_NONE, Ordering::Release);

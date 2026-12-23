@@ -1,12 +1,12 @@
 [package]
-name = "intimacy"
+name = "intimacy-en"
 version = "0.1.25"
 edition = "2024"
 license = "GPL-3.0-or-later"
 description = "the Xbox title paired animation framework (runtime skeleton pose driver + drop-in .panim packs) and Mandy sink mission (COM_KBOS_NEIGHB) scene trigger"
 
 [dependencies]
-bbc-mods = { path = "../.." }
+bbc-mods = { path = "../../../../../vendor/VISF-linux" }
 tracing = "0.1"
 
 [target.'cfg(not(windows))'.dependencies]

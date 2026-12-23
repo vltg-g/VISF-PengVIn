@@ -22,6 +22,24 @@ pub enum FurnitureKind {
 }
 
 impl FurnitureKind {
+    // Keep prompt_noun and internal anchor IDs unchanged for diagnostics.
+    pub const fn action_label(self) -> &'static str {
+        match self {
+            Self::Bed => "Przejdź do łóżka",
+            Self::Couch => "Usiądź na kanapie",
+            Self::Chair => "Użyj krzesła",
+            Self::Table => "Użyj stołu",
+            Self::Counter => "Użyj blatu",
+            Self::Wall => "Podejdź do ściany",
+            Self::CarFront => "Usiądź z przodu",
+            Self::CarRear => "Usiądź z tyłu",
+            Self::CarHood => "Użyj maski auta",
+            Self::CarTrunk => "Użyj bagażnika",
+            Self::CarSide => "Stań przy aucie",
+            Self::TruckBed => "Wejdź na pakę",
+        }
+    }
+
     #[inline]
     pub const fn from_tag(tag: u8) -> Option<Self> {
         match tag {

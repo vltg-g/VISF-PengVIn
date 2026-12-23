@@ -2846,6 +2846,12 @@ pub fn on_mouse_event(dx: i32, dy: i32, wheel: i32) {
     mouse::push_event(dx, dy, wheel);
 }
 
+/// Feeds the currently held PengVIn mouse-button bitmask (counts clicks as mouse activity).
+#[cfg(not(windows))]
+pub fn on_mouse_buttons(buttons: u8) {
+    mouse::note_buttons(buttons);
+}
+
 pub fn install(base: usize) {
     let _ = START_INSTANT.set(Instant::now());
     keybinds::init();

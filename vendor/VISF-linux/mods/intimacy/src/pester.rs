@@ -2716,6 +2716,14 @@ mod tests {
         let text = |hash| unsafe { CStr::from_ptr(lookup(std::ptr::null_mut(), hash, 0)) }
             .to_str().unwrap().to_owned();
         assert_eq!(text(0x1234), "stock");
+        use crate::native_ui as ui;
+        ui::register_labels();
+        ui::open_companion_crib_choice_modal("Vicki", false, false);
+        assert_eq!(text(ui::TXT_ESCORT_TITLE), "VICKI");
+        assert_eq!(text(ui::TXT_ESCORT_BODY), "Vicki przysuwa się do ciebie. Jak chcesz spędzić z nią czas?");
+        assert_eq!(text(ui::TXT_CHOICE_KEEP_OUTFIT), "Seks (w ubraniu)");
+        assert_eq!(text(ui::TXT_CHOICE_DECLINE), "Nie teraz");
+        assert_eq!(text(ui::TXT_CHOICE_NUDE), "Seks (nago)");
         assert_eq!(text(TXT_PESTER_CARD_NAME_BASE), "Valeria, 24");
         assert_eq!(text(TXT_STRANGERS_APP_NAME), "Strangers");
         assert_eq!(text(0xBEBE_5300), "Fappages");

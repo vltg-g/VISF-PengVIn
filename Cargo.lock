@@ -28,6 +28,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "intimacy-en"
+version = "0.1.25"
+dependencies = [
+ "bbc-mods",
+ "miniz_oxide",
+ "tracing",
+ "windows",
+ "windows-sys",
+]
+
+[[package]]
 name = "miniz_oxide"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -126,6 +137,7 @@ version = "0.1.0"
 dependencies = [
  "bbc-mods",
  "intimacy",
+ "intimacy-en",
  "pengvin-mod",
  "tracing",
 ]

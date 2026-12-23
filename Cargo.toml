@@ -12,5 +12,6 @@ crate-type = ["cdylib"]
 [dependencies]
 bbc-mods = { path = "vendor/VISF-linux" }
 intimacy = { path = "vendor/VISF-linux/mods/intimacy" }
+intimacy-en = { path = "dual/en/VISF-linux/mods/intimacy" }
 pengvin-mod = { path = "vendor/pengvin-mod" }
 tracing = "0.1"

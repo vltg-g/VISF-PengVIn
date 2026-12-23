@@ -9,10 +9,12 @@ mod linux_mouse {
     static BIND_WHEEL: AtomicI32 = AtomicI32::new(0);
     static ACTIVITY: AtomicBool = AtomicBool::new(false);
 
-    pub fn push_event(dx: i32, dy: i32, wheel: i32) {
-        if dx != 0 || dy != 0 || wheel != 0 {
+    pub fn push_event(dx: i32, dy: i32, wheel_notches: i32) {
+        if dx != 0 || dy != 0 || wheel_notches != 0 {
             ACTIVITY.store(true, Ordering::Release);
         }
+        // PengVIn reports ±1 per scroll detent; VISF expects Win32-style ±120.
+        let wheel = wheel_notches.saturating_mul(120);
         if wheel != 0 {
             BIND_WHEEL.fetch_add(wheel, Ordering::AcqRel);
         }
@@ -29,9 +31,15 @@ mod linux_mouse {
         }
     }
 
+    pub fn note_buttons(buttons: u8) {
+        if buttons != 0 {
+            ACTIVITY.store(true, Ordering::Release);
+        }
+    }
+
     pub fn set_capture(on: bool) {
         let prev = CAPTURE.swap(on, Ordering::AcqRel);
-        if on && !prev {
+        if !on || !prev {
             DX.store(0, Ordering::Release);
             DY.store(0, Ordering::Release);
             WHEEL.store(0, Ordering::Release);
@@ -57,7 +65,7 @@ mod linux_mouse {
     pub fn start() {}
 }
 #[cfg(not(windows))]
-pub use linux_mouse::{push_event, set_capture, start, take_bind_wheel, take_deltas, take_mouse_activity};
+pub use linux_mouse::{note_buttons, push_event, set_capture, start, take_bind_wheel, take_deltas, take_mouse_activity};
 
 #[cfg(windows)]
 mod imp {

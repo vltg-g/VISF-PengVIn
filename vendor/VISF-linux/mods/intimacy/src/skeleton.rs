@@ -2144,10 +2144,9 @@ fn scene_offset_for_move(next: Vec3, free: bool) -> Option<Vec3> {
 
 #[cfg(test)]
 #[test]
-fn free_move_defaults_on_and_cannot_inject_invalid_coordinates() {
+fn free_move_is_optional_and_cannot_inject_invalid_coordinates() {
     let next = Vec3::new(11.0, -8.0, -0.9);
-    let free_by_default = crate::FREE_SCENE_MOVEMENT.load(Ordering::Relaxed);
-    assert_eq!(scene_offset_for_move(next, free_by_default).unwrap().dist(next), 0.0);
+    assert_eq!(scene_offset_for_move(next, true).unwrap().dist(next), 0.0);
     let limited = scene_offset_for_move(next, false).unwrap();
     assert_eq!((limited.x, limited.y, limited.z), (4.0, -4.0, -0.2));
     for free in [false, true] {
