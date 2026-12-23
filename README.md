@@ -11,7 +11,6 @@
 ## Port Differences (vs. Windows VODKA/LARP)
 
 - **Configuration:** There is no VISF page inside the in-game pause menu. Configure the mod in PengVIn Launcher → Mods or via `config/visf-pengvin.toml` (synced automatically to `intimacy-keys.ini` on launch).
-- **Language:** English by default (`intimacy.language = 1`), with an optional Polish translation (`0`).
 - **Input & Mouse:** Fixed wheel zoom, mouse button mapping (`LMB`/`RMB`/`MMB`/`Mouse4`/`Mouse5`), and `Shift`/`Ctrl`/`Alt` modifier mapping in `key_down_shim`.
 - **Haptics:** Direct USB DualSense haptics are not included (standard controller input via `ioPad` works).
 - **Strangers Portraits:** Uses `card_grab` instead of Windows Graphics Capture (WGC).
