@@ -1,4 +1,4 @@
-# VISF for PengVIn (Linux)
+# VISF - VI Sex Framework for PengVIn (Linux)
 
 Unofficial Linux / PengVIn port of [VISF](https://github.com/fxceless/VISF) (`visf-pengvin`):
 a native `.so` mod for PengVIn that brings the VISF intimacy framework to PengVIn's Linux title.
