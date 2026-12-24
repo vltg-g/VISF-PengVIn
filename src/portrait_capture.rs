@@ -34,7 +34,7 @@ fn sample(w: usize, h: usize, rgba: &[u8]) -> Option<Vec<[u8; 3]>> {
 
 pub fn capture() -> Option<Vec<[u8; 3]>> {
     let _guard = IN_FLIGHT.try_lock().ok()?;
-    let host = crate::HOST.get()?;
+    let host = crate::active_host()?;
     let focused = || intimacy::strangers_enabled() && host.input().window_focused();
     if !focused() {
         return None;

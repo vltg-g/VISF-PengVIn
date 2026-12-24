@@ -7,7 +7,7 @@ use menu::{Menu, Row};
 
 // Changing the choice takes effect next launch. Never reinstall hooks here.
 unsafe extern "C" fn language_changed(_: usize, _: u32, index: u32) {
-    if let Some(host) = HOST.get() {
+    if let Some(host) = active_host() {
         host.toast(Language::from_index(index).catalog().restart_notice, 4000);
     }
 }
@@ -71,7 +71,7 @@ use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, RwLock};
 
 use bbc_mods::host::PadSnapshot;
 use bbc_mods::switches::{ChoiceEntry, Slider, SwitchEntry};
@@ -91,7 +91,30 @@ use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Level, Metadata, Subscriber};
 
-static HOST: OnceLock<Host> = OnceLock::new();
+static HOST: RwLock<Option<Host>> = RwLock::new(None);
+
+// Keep the read lock through the entire API call. Nested callbacks (including
+// tracing) must not wait behind a shutdown writer while holding another read.
+struct HostGuard(std::sync::RwLockReadGuard<'static, Option<Host>>);
+
+impl std::ops::Deref for HostGuard {
+    type Target = Host;
+
+    fn deref(&self) -> &Host {
+        self.0.as_ref().expect("HostGuard holds a live host")
+    }
+}
+
+fn active_host() -> Option<HostGuard> {
+    let guard = HOST.try_read().ok()?;
+    guard.as_ref()?;
+    Some(HostGuard(guard))
+}
+
+fn detach_host() -> Option<Host> {
+    HOST.write().unwrap_or_else(|e| e.into_inner()).take()
+}
+
 static DETOUR_HANDLES: OnceLock<Mutex<Vec<u64>>> = OnceLock::new();
 static MIRRORED_SWITCHES: OnceLock<Vec<SwitchEntry>> = OnceLock::new();
 static MIRRORED_CHOICES: OnceLock<Vec<ChoiceEntry>> = OnceLock::new();
@@ -160,7 +183,7 @@ impl Subscriber for HostTracingSubscriber {
     fn record_follows_from(&self, _span: &Id, _follows: &Id) {}
 
     fn event(&self, event: &Event<'_>) {
-        let Some(host) = HOST.get() else {
+        let Some(host) = active_host() else {
             return;
         };
         let level = match *event.metadata().level() {
@@ -182,6 +205,21 @@ impl Subscriber for HostTracingSubscriber {
     fn exit(&self, _span: &Id) {}
 }
 
+#[test]
+fn tracing_without_host_skips_event_formatting() {
+    struct Unexpected;
+    impl fmt::Debug for Unexpected {
+        fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
+            panic!("formatted an event without a live host");
+        }
+    }
+
+    assert!(detach_host().is_none());
+    tracing::subscriber::with_default(HostTracingSubscriber, || {
+        tracing::info!(value = ?Unexpected);
+    });
+}
+
 fn hook_err_name(code: u32) -> &'static str {
     match code {
         HOOK_OK => "HOOK_OK",
@@ -197,11 +235,11 @@ fn hook_err_name(code: u32) -> &'static str {
 }
 
 fn is_readable_shim(addr: usize, len: usize) -> bool {
-    HOST.get().is_some_and(|h| h.memory().is_readable(addr, len))
+    active_host().is_some_and(|h| h.memory().is_readable(addr, len))
 }
 
 fn read_bytes_shim(addr: usize, out: &mut [u8]) -> bool {
-    HOST.get().is_some_and(|h| h.memory().read(addr, out))
+    active_host().is_some_and(|h| h.memory().read(addr, out))
 }
 
 fn mouse_button_mask(vk: u8) -> u32 {
@@ -235,13 +273,13 @@ fn key_down_shim(vk: u8) -> bool {
     }
     let mask = mouse_button_mask(vk);
     if mask != 0 {
-        return HOST.get().is_some_and(|h| {
+        return active_host().is_some_and(|h| {
             let table = h.raw().input_more;
             (unsafe { (table.mouse_buttons)(table.ctx) } & mask) != 0
         });
     }
     let sides = modifier_side_vks(vk);
-    HOST.get().is_some_and(|h| {
+    active_host().is_some_and(|h| {
         if sides.is_empty() {
             h.input().is_key_down(vk)
         } else {
@@ -251,7 +289,7 @@ fn key_down_shim(vk: u8) -> bool {
 }
 
 fn window_focused_shim() -> bool {
-    HOST.get().is_none_or(|h| h.input().window_focused())
+    active_host().is_none_or(|h| h.input().window_focused())
 }
 
 fn f32_to_i16_axis(v: f32) -> i16 {
@@ -263,7 +301,7 @@ fn f32_to_u8_trig(v: f32) -> u8 {
 }
 
 fn pad_poll_shim(slot: u32) -> Option<PadSnapshot> {
-    let pad = HOST.get()?.input().pad_state(slot)?;
+    let pad = active_host()?.input().pad_state(slot)?;
     let b = pad.buttons;
     let mut xinput: u16 = 0;
     if b & PAD_DPAD_UP != 0 {
@@ -320,7 +358,7 @@ fn pad_poll_shim(slot: u32) -> Option<PadSnapshot> {
 }
 
 fn write_slot_shim(addr: usize, value: usize) -> Result<(), String> {
-    let Some(host) = HOST.get() else {
+    let Some(host) = active_host() else {
         return Err("visf-pengvin: HOST not initialized".to_owned());
     };
     let bytes = value.to_ne_bytes();
@@ -341,7 +379,7 @@ fn detour_shim(
     hook: usize,
     original: &AtomicUsize,
 ) -> Result<(), String> {
-    let Some(host) = HOST.get() else {
+    let Some(host) = active_host() else {
         return Err("visf-pengvin: HOST not initialized".to_owned());
     };
 
@@ -440,7 +478,7 @@ unsafe extern "C" fn on_bool_change(user: usize, _id: u32, value: bool) {
 unsafe extern "C" fn on_choice_change(user: usize, id: u32, index: u32) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         if let Some(entry) = MIRRORED_CHOICES.get().and_then(|v| v.get(user))
-            && let Some(host) = HOST.get()
+            && let Some(host) = active_host()
             && host.config().get_choice(id) == index
         {
             menu::apply_choice(&host.config(), id, entry, index as usize);
@@ -742,7 +780,6 @@ fn register_ttdb_overlays(host: Host) {
 }
 
 struct VisfPengvinMod {
-    host: Host,
     menu: Menu,
     portrait_probe: Option<u64>,
     strangers_art: Option<u64>,
@@ -754,7 +791,15 @@ impl NativeMod for VisfPengvinMod {
     const HAS_MOUSE_LISTENER: bool = true;
 
     fn init(host: Host) -> Result<Self, String> {
-        let _ = HOST.set(host);
+        // The SDK skips shutdown if init fails or panics.
+        struct InitGuard;
+        impl Drop for InitGuard {
+            fn drop(&mut self) {
+                detach_host();
+            }
+        }
+        *HOST.write().unwrap_or_else(|e| e.into_inner()) = Some(host);
+        let init_guard = InitGuard;
         let _ = tracing::subscriber::set_global_default(HostTracingSubscriber);
 
         let mod_dir = host.mod_dir();
@@ -803,23 +848,29 @@ impl NativeMod for VisfPengvinMod {
         let menu = mirror_switches_to_pengvin_config(host, language, language_id);
         host.log(LogLevel::Info, "visf-pengvin: intimacy::install finished");
 
-        Ok(Self { host, menu, portrait_probe, strangers_art })
+        std::mem::forget(init_guard);
+        Ok(Self { menu, portrait_probe, strangers_art })
     }
 
     fn tick(&self, _frame: u32, _dt: f64, _player_ready: bool) {
-        self.menu.tick(self.host);
+        if let Some(host) = active_host() {
+            self.menu.tick(*host);
+        }
     }
 
     fn overlay(&self, surface: &Overlay) {
-        self.menu.draw(self.host, surface);
+        if let Some(host) = active_host() {
+            self.menu.draw(*host, surface);
+        }
     }
 
     fn on_key(&self, vk: u8, down: bool, _repeats: u16, _modifiers: u8) -> bool {
-        self.menu.on_key(self.host, vk, down)
+        active_host().is_some_and(|host| self.menu.on_key(*host, vk, down))
     }
 
     fn on_mouse(&self, buttons: u8, dx: i32, dy: i32, wheel: i32) -> bool {
-        if self.menu.on_mouse(self.host, buttons, wheel) {
+        let Some(host) = active_host() else { return false };
+        if self.menu.on_mouse(*host, buttons, wheel) {
             return true;
         }
         intimacy::on_mouse_buttons(buttons);
@@ -828,20 +879,22 @@ impl NativeMod for VisfPengvinMod {
     }
 
     fn shutdown(&self) {
-        self.menu.close(self.host);
+        // Drain in-flight calls before cleanup. Only this stack retains the API.
+        let Some(host) = detach_host() else { return };
+        self.menu.close(host);
         intimacy::set_strangers_enabled(false);
         intimacy::stop_strangers_capture();
         intimacy::set_strangers_art_ready(false);
         if let Some(handle) = self.strangers_art {
-            self.host.world().unwatch_files(handle);
+            host.world().unwatch_files(handle);
         }
         if let Some(handle) = self.portrait_probe {
-            portrait_probe::stop(self.host, handle);
+            portrait_probe::stop(host, handle);
         }
         if let Some(mutex) = DETOUR_HANDLES.get()
             && let Ok(mut handles) = mutex.lock()
         {
-            let detours = self.host.raw().detours;
+            let detours = host.raw().detours;
             for handle in handles.drain(..) {
                 unsafe { (detours.remove)(detours.ctx, handle) };
             }
