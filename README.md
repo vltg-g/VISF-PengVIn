@@ -16,6 +16,12 @@ VISF supports all **13 languages** of the Xbox title. **English (`en`)** is the 
 
 Choose a language from the **Language** dropdown in `visf-installer` or under **PengVIn Launcher → Mods → Language** after the first launch. Restart the game to apply changes made in the Launcher.
 
+## What's New in `v0.1.4-wip`
+
+- **PengVIn `0.3.2` (stable) support:** Updated target runtime checks, installer diagnostics, and documentation for `0.3.2`.
+- **`pengvin-mod` SDK `0.3.2` / ABI `1.8`:** Vendored SDK bumped to `0.3.2` (adds `HostApi` support for `PhoneApi` and `FilesApi`).
+- **Content unchanged:** Still ships **196 positions across 25 `.panim` packs**.
+
 ## What's New in `v0.1.3-wip`
 
 - **16 new Foot Play positions:** Brings the full collection to **196 positions across 25 packs**:
