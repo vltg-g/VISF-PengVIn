@@ -1134,7 +1134,8 @@ fn start_scene(
         String::new()
     };
     if guests.is_some() {
-        scene_toast(tr().scene_trio, &tr().scene_trio_start(&pack_name, &stage_label, stage_total), 4.5);
+        let title = locale::trio_label(anchor_filter, &stage_id, &stage_label);
+        scene_toast(tr().scene_trio, &tr().scene_trio_start(&pack_name, title, stage_total), 4.5);
     } else {
         scene_toast(
             tr().scene_intimacy,
@@ -1327,7 +1328,8 @@ fn switch_stage(delta: isize, whole_pack: bool) {
             }
         }
         let toast_body = if guests.is_some() {
-            tr().scene_stage_with_pack(&pack_name, &label, new_idx + 1, stage_total)
+            let title = locale::trio_label(anchor_filter, &stage_id, &label);
+            tr().scene_stage_with_pack(&pack_name, title, new_idx + 1, stage_total)
         } else if crossed_pack && pack_total > 1 {
             tr().scene_pack_change(&pack_name, pack_pos, pack_total, &label, new_idx + 1, stage_total)
         } else if pack_total > 1 {
@@ -3532,7 +3534,7 @@ mod anchor_filter_tests {
         let mut packs: Vec<_> = ["foot_pleasure", "pair_ff", "threesome_mff",
             "threesome_mmf", "threesome_fff", "foot_worship"].into_iter()
             .map(|id| pack::load_pack_dir(&root.join(id)).unwrap()).collect();
-        for (index, anchor, count) in [(2, "trio_mff", 5), (3, "trio_mmf", 3), (4, "trio_fff", 3)] {
+        for (index, anchor, count) in [(2, "trio_mff", 23), (3, "trio_mmf", 3), (4, "trio_fff", 3)] {
             let filter = Some(anchor);
             assert!(roster_matches(Some(anchor), filter));
             assert!(!roster_matches(Some(anchor), None));

@@ -999,6 +999,60 @@ mod tests {
     }
 
     #[test]
+    fn expansion_cast_and_anchor_contract() {
+        let Some(root) = bundled_packs_root() else { return };
+        for (id, anchor, count, kinds) in [
+            ("foot_pleasure", "bed", 3, &[0, 1][..]),
+            ("foot_worship", "bed", 3, &[0, 1][..]),
+            ("foot_furniture", "couch", 1, &[0, 1][..]),
+            ("pair_ff", "pair_ff", 2, &[1, 1][..]),
+            ("threesome_mff", "trio_mff", 23, &[0, 1, 1][..]),
+            ("threesome_mmf", "trio_mmf", 3, &[0, 1, 0][..]),
+            ("threesome_fff", "trio_fff", 3, &[1, 1, 1][..]),
+        ] {
+            let pack = load_pack_dir(&root.join(id)).unwrap();
+            assert_eq!(pack.id, id);
+            assert_eq!(pack.anchor_type, anchor);
+            assert_eq!(pack.stages.len(), count);
+            if id == "threesome_mff" {
+                assert_eq!(pack.stages[0].label, "Reverse Seat");
+                assert_eq!(pack.stages[4].label, "Leaning Back");
+                assert_eq!(pack.stages[22].label, "Resting Together");
+                let ids: std::collections::HashSet<_> = pack.stages.iter().map(|s| &s.id).collect();
+                assert_eq!(ids.len(), count);
+            }
+            for stage in pack.stages {
+                assert!(stage.baked_alignment && stage.clip.looping);
+                assert_eq!(stage.contact_mode, ContactMode::None);
+                assert_eq!(stage.oral_role, OralRole::None);
+                let actors = &stage.clip.actors;
+                assert!(actors.iter().map(|a| a.rig_kind).eq(kinds.iter().copied()));
+                assert!(actors.iter().all(|a| a.tracks.len() >= 60));
+                if actors.len() == 3 {
+                    for (slot, actor) in actors.iter().enumerate() {
+                        for tag in [0x8133_DE19, 0x34C5_3E77] {
+                            assert!(actor.tracks.iter().any(|track| track.bone_hash == tag),
+                                "{id}/{} slot {slot} missing body tag {tag:x}", stage.id);
+                        }
+                        let moving = actor.tracks.iter().filter(|track| {
+                            track.rot.as_ref().is_some_and(|keys| keys.iter().skip(1).any(|q| {
+                                let a = keys[0];
+                                (a.x*q.x + a.y*q.y + a.z*q.z + a.w*q.w).abs() < 0.99999
+                            }))
+                        }).count();
+                        assert!(moving > 1, "{id}/{} slot {slot} lacks animated tracks", stage.id);
+                    }
+                    assert!(!check_cast("bed", actors));
+                    assert!(!check_cast(anchor, &actors[..2]));
+                    let mut wrong = actors.clone();
+                    wrong[2].rig_kind ^= 1;
+                    assert!(!check_cast(anchor, &wrong));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn bundled_packs_parse_with_exact_oral_roles() {
         let Some(packs_root) = bundled_packs_root() else { return };
         let mut total_stages = 0usize;
