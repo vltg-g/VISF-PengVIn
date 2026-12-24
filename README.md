@@ -14,7 +14,7 @@ VISF (VI Sex Framework) is a native pair and trio animation framework for an Xbo
 
 VISF supports all **13 languages** of the Xbox title. **English (`en`)** is the default and fallback. The other languages are Polish (`pl`), French (`fr`), German (`de`), Italian (`it`), Spanish (Spain, `es-ES`), Spanish (Mexico, `es-MX`), Brazilian Portuguese (`pt-BR`), Russian (`ru`), Japanese (`ja`), Korean (`ko`), Simplified Chinese (`zh-CN`), and Traditional Chinese (`zh-TW`).
 
-Choose a language from the **Language** dropdown in `visf-installer` or under **PengVIn Launcher → Mods → Language / Język** after the first launch. Restart the game to apply changes made in the Launcher.
+Choose a language from the **Language** dropdown in `visf-installer` or under **PengVIn Launcher → Mods → Language** after the first launch. Restart the game to apply changes made in the Launcher.
 
 ## What's New in `v0.1.3-wip`
 
