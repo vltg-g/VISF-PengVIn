@@ -16,6 +16,7 @@
 //! - `Numpad 1` / `Numpad 3`: Adjust Jason's erection angle down / up (`-35..+45 deg`)
 //! - `F10` or `Backspace`: End scene cleanly, restore outfits & camera, hand mission back cleanly
 
+mod ambient;
 mod audio;
 mod locale;
 pub use locale::set_language;
@@ -2670,6 +2671,14 @@ fn register_switches() {
     });
     register(Switch {
         group: tr().launcher_group,
+        key: "intimacy.ambient_propositions",
+        label: tr().launcher_ambient_label,
+        help: tr().launcher_ambient_help,
+        get: ambient::enabled,
+        set: ambient::set_enabled,
+    });
+    register(Switch {
+        group: tr().launcher_group,
         key: "intimacy.strangers",
         label: tr().launcher_strangers_label,
         help: tr().launcher_strangers_help,
@@ -3463,7 +3472,8 @@ pub fn install(base: usize) {
 
     native_ui::register_labels();
     phone::register_labels();
-    register_phone_labels(base);
+    let labels_ready = register_phone_labels(base);
+    ambient::set_hooks_ready(placed == total_hooks && labels_ready);
     let pack_count = packs().lock().map(|g| g.len()).unwrap_or(0);
     mouse::start();
     let (pad_ok, ds_trig_ok) = dualsense::install_pad_hooks(base);
@@ -3655,14 +3665,18 @@ mod device_view_tests {
     }
 }
 
-fn register_phone_labels(_base: usize) {
+fn register_phone_labels(_base: usize) -> bool {
     fappages::register_labels();
     pester::register_labels();
     #[cfg(not(windows))]
     match bbc_mods::pause_entries::install_labels_only(_base) {
         Ok(()) => tracing::info!("intimacy/phone: VISF label lookup installed"),
-        Err(e) => tracing::warn!("intimacy/phone: VISF label lookup unavailable: {e}"),
+        Err(e) => {
+            tracing::warn!("intimacy/phone: VISF label lookup unavailable: {e}");
+            return false;
+        }
     }
+    true
 }
 
 #[cfg(test)]

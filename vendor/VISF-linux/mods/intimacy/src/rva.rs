@@ -1527,10 +1527,8 @@ pub fn detect_external_detour_kind(addr: usize) -> Option<(&'static str, usize)>
     None
 }
 
-/// Checks all required entry-byte signatures before installing any hook.
-/// (`aud_speech_line_play_q` is checked separately because diagnostics builds of `apps/larp` may hook it.)
-pub fn verify_all_entries(b: usize) -> Result<(), String> {
-    let table: &[(&str, usize, &[u8])] = &[
+pub(super) fn entry_signatures() -> &'static [(&'static str, usize, &'static [u8])] {
+    &[
         ("crSkeleton::Update", RVA_CR_SKELETON_UPDATE, ENTRY_CR_SKELETON_UPDATE),
         ("crSkeleton::PoseAndUpdateFused", RVA_CR_SKELETON_POSE_UPDATE, ENTRY_CR_SKELETON_POSE_UPDATE),
         ("crExpressions::ProcessAll", RVA_CR_EXPR_PROCESS_ALL, ENTRY_CR_EXPR_PROCESS_ALL),
@@ -1770,7 +1768,13 @@ pub fn verify_all_entries(b: usize) -> Result<(), String> {
         ("GetComp3B_PedCz", RVA_GET_COMP_3B_PED_CZ, ENTRY_GET_COMP_3B_PED_CZ),
         ("GetPedCzHash", RVA_GET_PED_CZ_HASH, ENTRY_GET_PED_CZ_HASH),
         ("SetCzGroupAlerted", RVA_SET_CZ_GROUP_ALERTED, ENTRY_SET_CZ_GROUP_ALERTED),
-    ];
+    ]
+}
+
+/// Checks all required entry-byte signatures before installing any hook.
+/// (`aud_speech_line_play_q` is checked separately because diagnostics builds of `apps/larp` may hook it.)
+pub fn verify_all_entries(b: usize) -> Result<(), String> {
+    let table = entry_signatures();
     let mut pristine_count = 0usize;
     let mut external_detours: Vec<(&str, usize, &str, usize)> = Vec::new();
     for &(name, rva, expected) in table {
@@ -2893,6 +2897,10 @@ pub fn entity_interior_location(ent: usize) -> u32 {
 /// `(x, y, floor_z + 0.95)` only if solid floor exists on the same floor (`[ref_z - 1.80, ref_z + 0.35]`)
 /// and there is no solid ceiling/wall blocking the ped torso at `floor_z + 0.40 .. floor_z + 1.65`.
 pub fn probe_floor_stand_pos(x: f32, y: f32, ref_z: f32) -> Option<Vec3> {
+    probe_clear_floor(x, y, ref_z).map(|floor| Vec3::new(x, y, floor.z + 0.95))
+}
+
+pub(crate) fn probe_clear_floor(x: f32, y: f32, ref_z: f32) -> Option<Vec3> {
     let hit = probe_world_ray(
         Vec3::new(x, y, ref_z + 0.50),
         Vec3::new(x, y, ref_z - 2.20),
@@ -2912,7 +2920,7 @@ pub fn probe_floor_stand_pos(x: f32, y: f32, ref_z: f32) -> Option<Vec3> {
     if headroom_blocked {
         return None;
     }
-    Some(Vec3::new(x, y, hit.z + 0.95))
+    Some(hit)
 }
 
 /// Scans `CDoorSystemData::sm_Pool` (`0x07C2_2DF0`) for real live doors on the same floor as

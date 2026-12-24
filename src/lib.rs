@@ -501,6 +501,19 @@ fn layout_sync_decision(saved: usize, cur: usize, keybind_edits_applied: bool) -
     }
 }
 
+fn switch_default(key: &str, legacy: Option<bool>) -> bool {
+    // This opt-in belongs to PengVIn config only. Never inherit a Windows mods.ini opt-in.
+    key != "intimacy.ambient_propositions" && legacy.unwrap_or(true)
+}
+
+#[test]
+fn ambient_switch_defaults_off_without_changing_existing_switches() {
+    assert!(!switch_default("intimacy.ambient_propositions", None));
+    assert!(!switch_default("intimacy.ambient_propositions", Some(true)));
+    assert!(switch_default("intimacy.flirt", None));
+    assert!(!switch_default("intimacy.flirt", Some(false)));
+}
+
 fn mirror_switches_to_pengvin_config(host: Host) {
     const VOCAL_INTENSITY_KEY: &str = "intimacy.vocal_intensity";
 
@@ -550,7 +563,7 @@ fn mirror_switches_to_pengvin_config(host: Host) {
         for (idx, entry) in list.iter().enumerate() {
             let cur = entry.get();
             // Keep legacy mods.ini preferences as the fallback for clean PengVIn configs.
-            let default = entry.saved_value().unwrap_or(true);
+            let default = switch_default(entry.key, entry.saved_value());
             if let Some(id) = cfg.register_bool(
                 entry.key,
                 entry.label,
