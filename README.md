@@ -61,7 +61,7 @@ Choose a language from the **Language** dropdown in `visf-installer` or under **
 ### Dedicated SFM First-Person POV Pack (`sfm_pov_pack`, 7 Positions) & Whole-Pack Skipping Hotkeys
 - Adds a standalone 7-stage First-Person POV pack (SFM Doggy POV, Kneeling Blowjob POV, Mating Press POV, Cowgirl Ride POV, Reverse Cowgirl POV, Prone Bone POV, Standing Rear POV).
 - **Scoped Auto-POV Camera:** Entering `sfm_pov_pack` saves your current 3rd-person camera mode, activates pose-aware SFM First-Person POV + automatic upper-body & chest-hair hiding (`BODYUPPERS` + chest/body hair hidden cleanly with zero obstruction), stays active while swiping through all 7 POV stages, and immediately restores your 3rd-person camera and upper body upon leaving the pack or exiting the scene.
-- **Instant Whole-Pack Skipping:** Jump whole packs anytime mid-scene with `\` / `Insert` (Next Pack) & `Delete` (Previous Pack) on keyboard, or `LB + X` / `L1 + Square` (Next Pack) & `LB + A` / `L1 + Cross` (Previous Pack) on controller (all customizable via `config/visf-pengvin.toml` / `intimacy-keys.ini`).
+- **Instant Whole-Pack Skipping:** Jump whole packs anytime mid-scene with `\` (Next Pack) & `Delete` (Previous Pack) on keyboard, or `LB + X` / `L1 + Square` (Next Pack) & `LB + A` / `L1 + Cross` (Previous Pack) on controller (all customizable via `config/visf-pengvin.toml` / `intimacy-keys.ini`).
 
 ### Lucia Reversed Escort / Stripper Incall App & Apartment Client Shows (Lucia, Mandy & Vicki)
 - **Reversed Fappages Listing & Client Requests:** Play as Lucia (or Character-Swapped Mandy/Vicki) and open Fappages to manage your own live incall listing (Row 0: Standard $250–$450, VIP High-Roller $400–$750, or Paused) and accept any of 9 paying male clients via reversed WhatUp! chat (with ambient incoming client phone alerts; switch back to legacy Hire Male Escorts anytime in **PengVIn Launcher → Mods** / config via Lucia Fappages Mode).
@@ -97,6 +97,7 @@ Choose a language from the **Language** dropdown in `visf-installer` or under **
 - Skin-tone-matched `mr1` male NPC genitals (Caucasian, Deep Brown/Black, Olive/Latino, Fair/Asian) with 6-bone erection posing, 42-slot full strip, male-to-female cunnilingus/facesitting/69 oral tracking, 5 Lucia packs (46 positions), all 15 safehouses + multi-floor arrival, true native `REL_PLAYER_ALLY` + `CPedGroup` companion AI, and automatic Character-Swapped Mandy (`0x1EE1_EFB2` / `0x768F_20FB`) & Vicki (`0x0D0F_4C0D` / stage chest) anatomy detection.
 
 ### Customizable KB+M & Controller Keybinds (`config/visf-pengvin.toml` / `intimacy-keys.ini`)
+- Next Pack defaults to `\` (`"intimacy.key_next_pack" = 0`) in every preset, leaving `Insert` free for PengVIn’s “Partial press” overlay. Both TKL presets use `N` to cycle the positioning target.
 - Live hot-reloading keybinds (~1.5s) editable in `intimacy-keys.ini` (automatically synced from `config/visf-pengvin.toml` on launch) or via **PengVIn Launcher → Mods**.
 - Supports single keys, 2-input KB+M combos (`Ctrl+E`, `Alt+WheelUp`), mouse buttons (`LMB`/`RMB`/`MMB`/`Mouse4`/`Mouse5`), scroll wheel (`WheelUp`/`WheelDown`), `kb_move_mod` hold-to-move/rotate (`Shift` by default), and arbitrary 2-button controller combos (`LB+Y`, `LT+X`, `L3+Y`, plus PlayStation aliases).
 - **Device-Aware Native `CUiPrompt` Keycap Icons & Flag 13 Coexistence:** Renders real native keycap icons with zero fake bracket text, live-switching between KB+M keycaps and controller icons as you switch devices, plus native in-scene gameplay control lock (`CControlMgr::UpdateIdleCheck`).
@@ -253,7 +254,7 @@ cargo test --locked --manifest-path tools/visf-installer/Cargo.toml
 | Accept Mandy after Pipework Sink | Native Choice Modal / `F7` | Native Choice Modal |
 | Quick Start | `F8` | `LB + D-Pad Up` |
 | Next / Previous Animation Stage | `]` / `[` or `PgUp` / `PgDn` | `LB + D-Pad Right` / `Left` |
-| Next / Previous Whole Animation Pack | `\` or `Insert` (Next) / `Delete` (Prev) | `LB + X` / `L1 + Square` (Next), `LB + A` / `L1 + Cross` (Prev) |
+| Next / Previous Whole Animation Pack | `\` (Next) / `Delete` (Prev) | `LB + X` / `L1 + Square` (Next), `LB + A` / `L1 + Cross` (Prev) |
 | Speed Up / Slow Down | `+` / `-` | `LB + D-Pad Up` / `Down` |
 | Cycle Scene Camera (Orbit / POV / Close-Up) | `F6` | `LB + RB` |
 | Orbit Camera Pitch / Yaw / Zoom | Mouse / Scroll or `I`/`J`/`K`/`L` + `O`/`P` | Right Stick + `LT`/`RT` |

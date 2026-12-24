@@ -2599,48 +2599,48 @@ unsafe fn populate_mandy_chatroom(b: usize, creator: usize, container: usize) {
         };
     let mut idx = 0u32;
 
-    // [0] Opening incoming text
+    // Index 0 is the bottom bubble. Insert newest first, keeping message fields and UIDs stable.
+    if state == ChatState::ReadyToInvite {
+        unsafe {
+            let root = &mut *ROOT_DATA.get();
+            root.resp0.response_text = lbl_resp;
+            root.resp0.response_raw_text = raw_resp;
+            insert_native_ui_item_ex(b, creator, container, HASH_FIELD_RESP0, tpl_resp, idx, 1);
+        }
+        idx += 1;
+    } else if state == ChatState::InviteAccepted {
+        unsafe {
+            let root = &mut *ROOT_DATA.get();
+            root.resp0.response_text = lbl_again;
+            root.resp0.response_raw_text = raw_again;
+            insert_native_ui_item_ex(b, creator, container, HASH_FIELD_RESP0, tpl_resp, idx, 1);
+        }
+        idx += 1;
+
+        unsafe {
+            let root = &mut *ROOT_DATA.get();
+            root.bodies[2].primary_text = lbl_reply;
+            root.bodies[2].primary_raw_text = raw_reply;
+            insert_native_ui_item(b, creator, container, HASH_FIELD_MSGS[2], tpl_in, idx);
+        }
+        idx += 1;
+    }
+
+    if state != ChatState::ReadyToInvite {
+        unsafe {
+            let root = &mut *ROOT_DATA.get();
+            root.bodies[1].primary_text = lbl_jason;
+            root.bodies[1].primary_raw_text = raw_jason;
+            insert_native_ui_item(b, creator, container, HASH_FIELD_MSGS[1], tpl_out, idx);
+        }
+        idx += 1;
+    }
+
     unsafe {
         let root = &mut *ROOT_DATA.get();
         root.bodies[0].primary_text = lbl_open;
         root.bodies[0].primary_raw_text = raw_open;
         insert_native_ui_item(b, creator, container, HASH_FIELD_MSGS[0], tpl_in, idx);
-    }
-    idx += 1;
-
-    match state {
-        ChatState::ReadyToInvite => {
-            unsafe {
-                let root = &mut *ROOT_DATA.get();
-                root.resp0.response_text = lbl_resp;
-                root.resp0.response_raw_text = raw_resp;
-                insert_native_ui_item_ex(b, creator, container, HASH_FIELD_RESP0, tpl_resp, idx, 1);
-            }
-        }
-        ChatState::MandyTyping => {
-            unsafe {
-                let root = &mut *ROOT_DATA.get();
-                root.bodies[1].primary_text = lbl_jason;
-                root.bodies[1].primary_raw_text = raw_jason;
-                insert_native_ui_item(b, creator, container, HASH_FIELD_MSGS[1], tpl_out, idx);
-            }
-        }
-        ChatState::InviteAccepted => {
-            unsafe {
-                let root = &mut *ROOT_DATA.get();
-                root.bodies[1].primary_text = lbl_jason;
-                root.bodies[1].primary_raw_text = raw_jason;
-                insert_native_ui_item(b, creator, container, HASH_FIELD_MSGS[1], tpl_out, idx);
-                idx += 1;
-                root.bodies[2].primary_text = lbl_reply;
-                root.bodies[2].primary_raw_text = raw_reply;
-                insert_native_ui_item(b, creator, container, HASH_FIELD_MSGS[2], tpl_in, idx);
-                idx += 1;
-                root.resp0.response_text = lbl_again;
-                root.resp0.response_raw_text = raw_again;
-                insert_native_ui_item_ex(b, creator, container, HASH_FIELD_RESP0, tpl_resp, idx, 1);
-            }
-        }
     }
 
     if state != ChatState::MandyTyping {
@@ -2979,6 +2979,18 @@ fn is_custom_contact_obj_id(obj_id: u32) -> bool {
     obj_id == MANDY_OBJ_ID || obj_id == JASON_LUCIA_OBJ_ID || story_male_index_from_obj_id(obj_id).is_some()
 }
 
+fn chat_back_transition(slot: i32, from_contacts: bool) -> u32 {
+    let from_fappages = (0..crate::fappages::AD_COUNT as i32).contains(&slot);
+    let from_pester = (PESTER_CHAT_OFFSET..STRANGERS_CHAT_OFFSET).contains(&slot);
+    if from_contacts {
+        TRANS_TO_APP_CONTACTS
+    } else if from_fappages || from_pester {
+        TRANS_EXIT_APP
+    } else {
+        TRANS_TO_TEXT_MESSENGER_MAIN
+    }
+}
+
 fn classify_cellphone_event(
     event_hash: u32,
     hash_param: u32,
@@ -3140,20 +3152,25 @@ pub unsafe extern "win64" fn hook_ui_script_event_push(
             PENDING_CHAT_REFRESH.store(false, Ordering::Release);
             clear_deferred_transitions();
             LAST_FOCUSED_OBJ_ID.store(0, Ordering::Release);
-            let was_escort = ACTIVE_ESCORT_IDX.swap(-1, Ordering::AcqRel) >= 0;
+            let slot = ACTIVE_ESCORT_IDX.swap(-1, Ordering::AcqRel);
+            let was_escort = slot >= 0;
             if was_escort {
                 restore_mandy_chat_identity();
             }
             let from_contacts = ENTERED_CHAT_FROM_CONTACTS.swap(false, Ordering::AcqRel);
-            let back_trans = if from_contacts {
-                TRANS_TO_APP_CONTACTS
-            } else {
-                TRANS_TO_TEXT_MESSENGER_MAIN
-            };
+            let back_trans = chat_back_transition(slot, from_contacts);
             let ok = request_cellphone_transition(back_trans);
             tracing::info!(
-                "intimacy/phone: exited WhatUp! chatroom (was_escort={was_escort}) -> back transition {back_trans:#010x} (from_contacts={from_contacts}, ok={ok})"
+                "intimacy/phone: WhatUp! chatroom Back (slot={slot}, from_contacts={from_contacts}) -> {back_trans:#010x} (ok={ok})"
             );
+            if back_trans == TRANS_EXIT_APP && !ok {
+                tracing::info!("intimacy/phone: exit_app rejected in chatroom, retrying via WhatUp! main");
+                queue_deferred_transition(
+                    TRANS_TO_TEXT_MESSENGER_MAIN,
+                    TRANS_EXIT_APP,
+                    DEFERRED_TRANSITION_STEP_MS,
+                );
+            }
         }
         PhoneEventAction::OpenMandyChat => {
             IN_EVENT_HOOK.with(|c| c.set(true));
@@ -3634,7 +3651,7 @@ mod tests {
             classify_cellphone_event(EV_TYPE_HOTKEY, EV_ACCEPT_CI, MANDY_RESP_INVITE_UID, true, true),
             (PhoneEventAction::SendMandyInvite, None)
         );
-        // 9. Inside Mandy chatroom: Back hotkey (`EV_TYPE_HOTKEY`, `hash_param = EXIT`) -> exits Mandy chat & passes through
+        // 9. Inside Mandy chatroom: Back hotkey (`EV_TYPE_HOTKEY`, `hash_param = EXIT`) -> exits Mandy chat
         assert_eq!(
             classify_cellphone_event(EV_TYPE_HOTKEY, EV_EXIT_CI, MANDY_RESP_INVITE_UID, true, true),
             (PhoneEventAction::ExitMandyChatPassThrough, Some(0))
@@ -3673,6 +3690,19 @@ mod tests {
             classify_cellphone_event(EV_TYPE_HOTKEY, EV_ACCEPT_CI, JASON_LUCIA_OBJ_ID, false, true),
             (PhoneEventAction::OpenJasonLuciaChat, None)
         );
+    }
+
+    #[test]
+    fn chat_back_respects_contacts_and_app_slot_boundaries() {
+        let ad_count = crate::fappages::AD_COUNT as i32;
+        for slot in [0, ad_count - 1, PESTER_CHAT_OFFSET, STRANGERS_CHAT_OFFSET - 1] {
+            assert_eq!(chat_back_transition(slot, false), TRANS_EXIT_APP);
+            assert_eq!(chat_back_transition(slot, true), TRANS_TO_APP_CONTACTS);
+        }
+        for slot in [-1, ad_count, PESTER_CHAT_OFFSET - 1, STRANGERS_CHAT_OFFSET, STORY_MALE_CHAT_OFFSET] {
+            assert_eq!(chat_back_transition(slot, false), TRANS_TO_TEXT_MESSENGER_MAIN);
+            assert_eq!(chat_back_transition(slot, true), TRANS_TO_APP_CONTACTS);
+        }
     }
 
     #[test]

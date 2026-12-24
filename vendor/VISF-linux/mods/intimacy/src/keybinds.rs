@@ -551,7 +551,7 @@ impl Bindings {
         keys[Action::SendHome.idx()] = KeyPair::NONE;
         keys[Action::NextStage.idx()] = KeyPair::dual(0xDD, 0x21); // ], PageUp
         keys[Action::PrevStage.idx()] = KeyPair::dual(0xDB, 0x22); // [, PageDown
-        keys[Action::NextPack.idx()] = KeyPair::dual(0xDC, 0x2D); // Backslash (\), Insert
+        keys[Action::NextPack.idx()] = KeyPair::single(0xDC); // Backslash (\)
         keys[Action::PrevPack.idx()] = KeyPair::single(0x2E); // Delete
         keys[Action::SpeedUp.idx()] = KeyPair::dual(0xBB, 0x6B); // Plus (=), NumpadAdd
         keys[Action::SpeedDown.idx()] = KeyPair::dual(0xBD, 0x6D); // Minus (-), NumpadSub
@@ -589,12 +589,11 @@ impl Bindings {
 
         // Apply TKL / 60% overrides (zero Numpad keys required)
         if matches!(preset, Preset::Tkl | Preset::VodkaTkl) {
-            keys[Action::NextPack.idx()] = KeyPair::single(0x2D); // Insert (Backslash is NudgeTarget on TKL)
             keys[Action::SpeedUp.idx()] = KeyPair::single(0xBB); // Plus (=)
             keys[Action::SpeedDown.idx()] = KeyPair::single(0xBD); // Minus (-)
             keys[Action::ErectDown.idx()] = KeyPair::single(0xBA); // Semicolon (;)
             keys[Action::ErectUp.idx()] = KeyPair::single(0xDE); // Quote (')
-            keys[Action::NudgeTarget.idx()] = KeyPair::single(0xDC); // Backslash (\)
+            keys[Action::NudgeTarget.idx()] = KeyPair::single(b'N' as i32); // N
             keys[Action::NudgeLeft.idx()] = KeyPair::single(0x25); // Left
             keys[Action::NudgeRight.idx()] = KeyPair::single(0x27); // Right
             keys[Action::NudgeForward.idx()] = KeyPair::single(0x26); // Up
@@ -861,8 +860,22 @@ impl Bindings {
         b.breast_physics = breast_physics;
         b.butt_physics = butt_physics;
         b.pad = Self::pad_defaults(swap_mod);
+        let preset_keys = b.keys;
         for (act, kp) in overrides {
             b.keys[act.idx()] = kp;
+        }
+        // Older generated INIs spell out every key. Only upgrade an unchanged built-in layout.
+        if preset_hint != Preset::Custom {
+            let mut legacy = preset_keys;
+            if matches!(preset_hint, Preset::Tkl | Preset::VodkaTkl) {
+                legacy[Action::NextPack.idx()] = KeyPair::single(0x2D);
+                legacy[Action::NudgeTarget.idx()] = KeyPair::single(0xDC);
+            } else {
+                legacy[Action::NextPack.idx()] = KeyPair::dual(0xDC, 0x2D);
+            }
+            if b.keys == legacy {
+                b.keys = preset_keys;
+            }
         }
         for (pa, pb) in pad_overrides {
             b.pad[pa.idx()] = pb;
@@ -1503,7 +1516,8 @@ pub fn choice_options_for(action: Action) -> &'static [KeyPair] {
         KeyPair::NONE,
     ];
     const NEXT_PACK: &[KeyPair] = &[
-        KeyPair::dual(0xDC, 0x2D),                // Backslash (\), Insert
+        // Keep the explicit Backslash choice at index 1 so saved TOML indices stay valid.
+        KeyPair::single(0xDC),                    // Default
         KeyPair::single(0xDC),                    // Backslash (\)
         KeyPair::single(0x2D),                    // Insert
         KeyPair::single(0x09),                    // Tab
@@ -1632,6 +1646,9 @@ pub fn choice_values(action: Action) -> Vec<String> {
         }
     };
     let mut vals: Vec<String> = opts.iter().map(|&kp| fmt(kp)).collect();
+    if action == Action::NextPack {
+        vals[0] = format!("{} ({})", vals[0], tr().launcher_pack_default);
+    }
     if !opts.contains(&cur) {
         vals.push(tr().keybinds_custom(cur.format_ini()));
     }
@@ -2095,6 +2112,28 @@ mod tests {
         let options = choice_options_for(Action::MoveMod);
         assert_eq!(options[0], KeyPair::NONE);
         assert_eq!(options[3], KeyPair::single(VK_SHIFT));
+    }
+
+    #[test]
+    fn next_pack_defaults_to_backslash_without_overriding_custom_keys() {
+        let backslash = KeyPair::single(0xDC);
+        assert_eq!(choice_options_for(Action::NextPack)[0], backslash);
+        for p in [Preset::Default, Preset::Tkl, Preset::VodkaSafe, Preset::VodkaTkl] {
+            let b = Bindings::for_preset(p);
+            assert_eq!(b.get(Action::NextPack), backslash);
+            assert_ne!(b.get(Action::NudgeTarget), backslash);
+            let ini = b.to_ini();
+            assert!(ini.lines().any(|line| line == "next_pack = Backslash"));
+            let old = if matches!(p, Preset::Tkl | Preset::VodkaTkl) {
+                ini.replace("next_pack = Backslash", "next_pack = Insert")
+                    .replace("nudge_target = N", "nudge_target = Backslash")
+            } else {
+                ini.replace("next_pack = Backslash", "next_pack = Backslash, Insert")
+            };
+            assert_eq!(Bindings::parse_ini(&old), b);
+        }
+        let custom = Bindings::parse_ini("preset = custom\nnext_pack = Backslash, Insert");
+        assert_eq!(custom.get(Action::NextPack), KeyPair::dual(0xDC, 0x2D));
     }
 
     #[test]
