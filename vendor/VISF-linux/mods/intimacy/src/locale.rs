@@ -69,3 +69,59 @@ fn mff_toasts_cover_every_bundled_stage() {
     assert_eq!(trio_label(anchor, "custom", "Custom"), "Custom");
     assert_eq!(trio_label(Some("trio_fff"), "01_reverse_seat", "Other"), "Other");
 }
+
+pub(crate) fn pack_label<'a>(id: &str, fallback: &'a str) -> &'a str {
+    let catalog = tr();
+    match id {
+        "foot_balance" => catalog.foot_balance,
+        "foot_edge" => catalog.foot_edge,
+        "foot_tandem" => catalog.foot_tandem,
+        _ => fallback,
+    }
+}
+
+pub(crate) fn foot_stage_label(pack: &str, stage: &str) -> Option<&'static str> {
+    let catalog = tr();
+    Some(match (pack, stage) {
+        ("foot_balance", "01_raised_leg") => catalog.foot_raised_leg,
+        ("foot_balance", "02_ankle_hold") => catalog.foot_ankle_hold,
+        ("foot_balance", "03_standing_step") => catalog.foot_standing_step,
+        ("foot_balance", "04_seated_balance") => catalog.foot_seated_balance,
+        ("foot_balance", "05_reclining_hold") => catalog.foot_reclining_hold,
+        ("foot_balance", "06_forward_lean") => catalog.foot_forward_lean,
+        ("foot_balance", "07_seated_across") => catalog.foot_seated_across,
+        ("foot_balance", "08_seated_behind") => catalog.foot_seated_behind,
+        ("foot_balance", "09_kneeling_reach") => catalog.foot_kneeling_reach,
+        ("foot_balance", "10_folded_knees") => catalog.foot_folded_knees,
+        ("foot_balance", "11_chest_rest") => catalog.foot_chest_rest,
+        ("foot_balance", "12_high_rest") => catalog.foot_high_rest,
+        ("foot_balance", "13_playful_touch") => catalog.foot_playful_touch,
+        ("foot_balance", "14_shoulder_rest") => catalog.foot_shoulder_rest,
+        ("foot_edge", "01_table_edge") => catalog.foot_table_edge,
+        ("foot_tandem", "01_kneeling_kiss") => catalog.foot_kneeling_kiss,
+        _ => return None,
+    })
+}
+
+#[test]
+fn foot_play_labels_cover_every_bundled_stage() {
+    let Some(root) = crate::pack::bundled_packs_root() else { return };
+    let check = |title: &str, original: &str| {
+        assert!(!title.is_empty());
+        if tr().code == "pl" {
+            assert_ne!(title, original);
+        } else {
+            assert_eq!(title, original);
+        }
+    };
+    for id in ["foot_balance", "foot_edge", "foot_tandem"] {
+        let pack = crate::pack::load_pack_dir(&root.join(id)).unwrap();
+        check(pack_label(id, ""), &pack.name);
+        for stage in &pack.stages {
+            check(foot_stage_label(id, &stage.id).unwrap(), &stage.label);
+        }
+    }
+    assert_eq!(pack_label("custom", "Custom"), "Custom");
+    assert_eq!(foot_stage_label("custom", "01_raised_leg"), None);
+    assert_eq!(foot_stage_label("foot_balance", "custom"), None);
+}

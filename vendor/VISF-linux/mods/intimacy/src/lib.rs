@@ -803,6 +803,7 @@ fn start_scene(
     let (
         pack_idx,
         pack_name,
+        foot_title,
         first_person_pack,
         stage_id,
         stage_label,
@@ -855,7 +856,8 @@ fn start_scene(
         let stage = &p.stages[0];
         (
             resolved_idx,
-            p.name.clone(),
+            locale::pack_label(&p.id, &p.name).to_owned(),
+            locale::foot_stage_label(&p.id, &stage.id),
             p.first_person_pack,
             stage.id.clone(),
             stage.label.clone(),
@@ -1133,13 +1135,13 @@ fn start_scene(
     } else {
         String::new()
     };
+    let title = foot_title.unwrap_or_else(|| locale::trio_label(anchor_filter, &stage_id, &stage_label));
     if guests.is_some() {
-        let title = locale::trio_label(anchor_filter, &stage_id, &stage_label);
         scene_toast(tr().scene_trio, &tr().scene_trio_start(&pack_name, title, stage_total), 4.5);
     } else {
         scene_toast(
             tr().scene_intimacy,
-            &tr().scene_start_controls(anchor_tag, pack_tag, &stage_label, outfit_tag, stage_total),
+            &tr().scene_start_controls(anchor_tag, pack_tag, title, outfit_tag, stage_total),
             6.0,
         );
     }
@@ -1210,6 +1212,7 @@ fn switch_stage(delta: isize, whole_pack: bool) {
         pack_pos,
         pack_total,
         pack_name,
+        foot_title,
         first_person_pack,
         new_idx,
         stage_total,
@@ -1247,7 +1250,8 @@ fn switch_stage(delta: isize, whole_pack: bool) {
             next_pack,
             p_pos,
             p_total,
-            p.name.clone(),
+            locale::pack_label(&p.id, &p.name).to_owned(),
+            locale::foot_stage_label(&p.id, &st.id),
             p.first_person_pack,
             next_stage,
             p.stages.len(),
@@ -1327,15 +1331,15 @@ fn switch_stage(delta: isize, whole_pack: bool) {
                 s.strip_level = effective_strip;
             }
         }
+        let title = foot_title.unwrap_or_else(|| locale::trio_label(anchor_filter, &stage_id, &label));
         let toast_body = if guests.is_some() {
-            let title = locale::trio_label(anchor_filter, &stage_id, &label);
             tr().scene_stage_with_pack(&pack_name, title, new_idx + 1, stage_total)
         } else if crossed_pack && pack_total > 1 {
-            tr().scene_pack_change(&pack_name, pack_pos, pack_total, &label, new_idx + 1, stage_total)
+            tr().scene_pack_change(&pack_name, pack_pos, pack_total, title, new_idx + 1, stage_total)
         } else if pack_total > 1 {
-            tr().scene_stage_with_count(&label, new_idx + 1, stage_total, pack_pos, pack_total)
+            tr().scene_stage_with_count(title, new_idx + 1, stage_total, pack_pos, pack_total)
         } else {
-            tr().scene_stage(&label, new_idx + 1, stage_total)
+            tr().scene_stage(title, new_idx + 1, stage_total)
         };
         scene_toast(tr().scene_intimacy, &toast_body, if crossed_pack { 4.5 } else { 3.5 });
         let now = now_ms();
@@ -2759,7 +2763,7 @@ fn register_switches() {
             if g.is_empty() {
                 return vec![tr().launcher_pack_missing.into()];
             }
-            g.iter().map(|p| tr().scene_pack_stages(&p.name, p.stages.len())).collect()
+            g.iter().map(|p| tr().scene_pack_stages(locale::pack_label(&p.id, &p.name), p.stages.len())).collect()
         },
         get: || SELECTED_PACK.load(Ordering::Relaxed),
         set: |i| {
@@ -3526,6 +3530,33 @@ mod anchor_filter_tests {
                 clip: crate::pack::PanimClip { fps: 30.0, frame_count: 1, duration: 0.0, looping: true, actors: vec![stub_actor(0), stub_actor(1)] },
             }],
         }
+    }
+
+    #[test]
+    fn new_foot_packs_share_navigation_with_existing_packs() {
+        let Some(root) = pack::bundled_packs_root() else { return };
+        let packs: Vec<_> = [
+            "foot_pleasure", "crib_table", "pair_ff", "threesome_mff",
+            "foot_balance", "foot_edge", "foot_tandem",
+        ].into_iter().map(|id| pack::load_pack_dir(&root.join(id)).unwrap()).collect();
+        for (old, new, filter, count, first) in [
+            (0, 4, None, 14, "Raised Leg"),
+            (0, 4, Some("bed"), 14, "Raised Leg"),
+            (1, 5, Some("table"), 1, "Table Edge"),
+            (2, 6, Some("pair_ff"), 1, "Kneeling Kiss"),
+        ] {
+            assert_eq!(jump_to_pack(&packs, old, filter, 1), Some((new, 0, 2, 2)));
+            assert_eq!(jump_to_pack(&packs, new, filter, -1), Some((old, 0, 1, 2)));
+            assert_eq!(packs[new].stages[0].label, first);
+            for stage in 0..count {
+                let next = if stage + 1 == count { (old, 0, 1, 2) } else { (new, stage + 1, 2, 2) };
+                assert_eq!(step_stage_across_packs(&packs, new, stage, filter, 1), Some(next));
+                assert_eq!(step_stage_across_packs(&packs, next.0, next.1, filter, -1),
+                    Some((new, stage, 2, 2)));
+            }
+        }
+        assert_eq!(packs[4].stages[13].label, "Shoulder Rest");
+        assert_eq!(jump_to_pack(&packs, 3, Some("trio_mff"), 1), None);
     }
 
     #[test]

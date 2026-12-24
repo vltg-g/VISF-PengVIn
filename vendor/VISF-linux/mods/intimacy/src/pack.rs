@@ -1002,6 +1002,9 @@ mod tests {
     fn expansion_cast_and_anchor_contract() {
         let Some(root) = bundled_packs_root() else { return };
         for (id, anchor, count, kinds) in [
+            ("foot_balance", "bed", 14, &[0, 1][..]),
+            ("foot_edge", "table", 1, &[0, 1][..]),
+            ("foot_tandem", "pair_ff", 1, &[1, 1][..]),
             ("foot_pleasure", "bed", 3, &[0, 1][..]),
             ("foot_worship", "bed", 3, &[0, 1][..]),
             ("foot_furniture", "couch", 1, &[0, 1][..]),
