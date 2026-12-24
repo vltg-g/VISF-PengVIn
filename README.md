@@ -1,7 +1,7 @@
 # VISF — VI Sex Framework (Linux / PengVIn Port)
 
 > **Work In Progress (WIP):** Unofficial Linux/PengVIn port of [`fxceless/VISF`](https://github.com/fxceless/VISF). Supports **BOTH playable protagonists** (Jason & Lucia — including Jason ↔ Lucia mutual intimacy & Character-Swapped Mandy & Vicki), the **Native Jack of Hearts Strip Club Job** (clock-in, solid stage unlock, real brass pole snapping with 9 grounded pole moves, off-stage tipping patrons, and fade-to-black 2F VIP booth private dances + VISF happy endings), **Club & Street Flirting ("Rizz")** with native rejection odds, **Real Crib Furniture** across 15 safehouses (beds, couches, chairs, tables, and kitchen counters), **Public & Alley Walls** anywhere in Leonida, **Parked Car Sex & Open Pickup Truck Beds**, **Pester** (50 women for Jason, the same women plus 12 men for Lucia), **Fappages** (10 female escorts for Jason / 10 male escorts or reversed incall for Lucia), **Contacts & WhatUp!** (Mandy & Lucia for Jason / 6 story males for Lucia), **Strangers**, and **196 pair and trio animations across 25 drop-in `.panim` packs**. More partners, story hooks, animation packs, and customization options will be added in future updates.
->
+
 > [!IMPORTANT]
 > 
 > **Target Runtime & Compatibility Warning:** This port targets **PengVIn** `0.3.1` **(stable)**. Unstable nightly builds are not supported (they can cause frozen/stacked characters without animation). Running VISF alongside other mods may cause bugs or hook conflicts — if you hit `HOOK_BYTES_DIFFER` on `crSkeleton::PoseAndUpdateFused` or unexpected behavior, disable other mods (`VISE`, `ViceHook`, `Kerosene`, `Villain Wear`) in **PengVIn Launcher → Mods** and test VISF standalone.
