@@ -1,7 +1,9 @@
 mod language;
+mod menu;
 mod portrait_capture;
 mod portrait_probe;
 use language::Language;
+use menu::{Menu, Row};
 
 // Changing the choice takes effect next launch. Never reinstall hooks here.
 unsafe extern "C" fn language_changed(_: usize, _: u32, index: u32) {
@@ -73,6 +75,7 @@ use std::sync::{Mutex, OnceLock};
 
 use bbc_mods::host::PadSnapshot;
 use bbc_mods::switches::{ChoiceEntry, Slider, SwitchEntry};
+use pengvin_mod::config::ConfigId;
 use pengvin_mod::detours::{
     DetourDesc, HOOK_BUSY, HOOK_BYTES_DIFFER, HOOK_INVALID, HOOK_NO_MEMORY, HOOK_NOT_FOUND,
     HOOK_OK, HOOK_TAKEN, HOOK_UNSUPPORTED,
@@ -82,6 +85,7 @@ use pengvin_mod::input::{
     PAD_DPAD_LEFT, PAD_DPAD_RIGHT, PAD_DPAD_UP, PAD_LEFT_SHOULDER, PAD_LEFT_THUMB, PAD_MENU,
     PAD_RIGHT_SHOULDER, PAD_RIGHT_THUMB, PAD_VIEW, PAD_X, PAD_Y,
 };
+use pengvin_mod::overlay::Overlay;
 use pengvin_mod::{Host, LogLevel, NativeMod, declare_mod};
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
@@ -225,6 +229,10 @@ fn modifier_side_vks(vk: u8) -> &'static [u8] {
 }
 
 fn key_down_shim(vk: u8) -> bool {
+    // VISF also polls held keys and mouse buttons independently of event consumption.
+    if menu::is_open() {
+        return false;
+    }
     let mask = mouse_button_mask(vk);
     if mask != 0 {
         return HOST.get().is_some_and(|h| {
@@ -421,18 +429,21 @@ fn detour_shim(
 
 unsafe extern "C" fn on_bool_change(user: usize, _id: u32, value: bool) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
-        if let Some(entry) = MIRRORED_SWITCHES.get().and_then(|v| v.get(user)) {
+        if let Some(entry) = MIRRORED_SWITCHES.get().and_then(|v| v.get(user))
+            && entry.get() != value
+        {
             entry.set(value);
         }
     }));
 }
 
-unsafe extern "C" fn on_choice_change(user: usize, _id: u32, index: u32) {
+unsafe extern "C" fn on_choice_change(user: usize, id: u32, index: u32) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         if let Some(entry) = MIRRORED_CHOICES.get().and_then(|v| v.get(user))
-            && entry.get() != index as usize
+            && let Some(host) = HOST.get()
+            && host.config().get_choice(id) == index
         {
-            entry.set(index as usize);
+            menu::apply_choice(&host.config(), id, entry, index as usize);
         }
     }));
 }
@@ -514,7 +525,7 @@ fn ambient_switch_defaults_off_without_changing_existing_switches() {
     assert!(!switch_default("intimacy.flirt", Some(false)));
 }
 
-fn mirror_switches_to_pengvin_config(host: Host) {
+fn mirror_switches_to_pengvin_config(host: Host, language: Language, language_id: ConfigId) -> Menu {
     const VOCAL_INTENSITY_KEY: &str = "intimacy.vocal_intensity";
 
     let switches = bbc_mods::switches::all_switches();
@@ -530,7 +541,7 @@ fn mirror_switches_to_pengvin_config(host: Host) {
         .and_then(|text| toml_edit::Document::parse(text).ok());
 
     let cfg = host.config();
-    let mut count = 0usize;
+    let mut rows = vec![Row::Language(language_id, language)];
     let mut applied = 0usize;
     let mut keys_applied = 0usize;
     let mut regs = Vec::new();
@@ -550,7 +561,7 @@ fn mirror_switches_to_pengvin_config(host: Host) {
             Some(on_choice_change),
             idx,
         ) {
-            regs.push((entry, id, refs.len()));
+            regs.push((entry, id, owned));
         }
     };
     let mut vocal_intensity = MIRRORED_CHOICES
@@ -577,7 +588,7 @@ fn mirror_switches_to_pengvin_config(host: Host) {
                     entry.set(saved);
                     applied += 1;
                 }
-                count += 1;
+                rows.push(Row::Switch(id, entry));
             }
             // Register this choice next to the framework switch in PengVIn's menu.
             if entry.key == "intimacy.enabled"
@@ -598,10 +609,10 @@ fn mirror_switches_to_pengvin_config(host: Host) {
         for (idx, entry) in vocal_intensity.into_iter().chain(other_choices) {
             register_choice(idx, entry);
         }
-        count += regs.len();
 
         // Pass 1: keybinds -> `intimacy-keys.ini`.
-        for &(entry, id, len) in &regs {
+        for &(entry, id, ref options) in &regs {
+            let len = options.len();
             if !is_keybind_choice(entry.key) {
                 continue;
             }
@@ -630,7 +641,8 @@ fn mirror_switches_to_pengvin_config(host: Host) {
         }
 
         // Pass 2: layout presets and every other choice.
-        for &(entry, id, len) in &regs {
+        for &(entry, id, ref options) in &regs {
+            let len = options.len();
             if is_keybind_choice(entry.key) {
                 continue;
             }
@@ -684,10 +696,12 @@ fn mirror_switches_to_pengvin_config(host: Host) {
                 if legacy.is_some() || saved != i64::from(percent) {
                     let _ = cfg.set_int(id, i64::from(percent));
                 }
-                count += 1;
+                rows.push(Row::Slider(id, entry));
             }
         }
     }
+    rows.extend(regs.into_iter().map(|(entry, id, labels)| Row::Choice(id, entry, labels)));
+    let count = rows.len();
     let enabled_now = MIRRORED_SWITCHES
         .get()
         .and_then(|v| v.iter().find(|e| e.key == "intimacy.enabled"))
@@ -695,18 +709,48 @@ fn mirror_switches_to_pengvin_config(host: Host) {
     host.log(
         LogLevel::Info,
         &format!(
-            "visf-pengvin: mirrored {count} setting(s) into Pause -> Settings -> PengVIn -> Mods (applied={applied} value(s), keybinds={keys_applied}, intimacy.enabled={enabled_now:?})"
+            "visf-pengvin: mirrored {count} setting(s) into PengVIn config and F4 menu (applied={applied} value(s), keybinds={keys_applied}, intimacy.enabled={enabled_now:?})"
         ),
     );
+    Menu::new(rows)
+}
+
+fn register_ttdb_overlays(host: Host) {
+    for (file, target) in [
+        ("overlays/ttdb_ui.ttpf", "data/ttdb/ui/ttdb_ui.ttpf"),
+        ("overlays/ttdb_peds_1_3.ttpf", "data/ttdb/peds/ttdb_peds_1_3.ttpf"),
+    ] {
+        let source = [host.mod_dir(), host.data_dir()]
+            .into_iter()
+            .filter(|dir| !dir.is_empty())
+            .filter_map(|dir| std::path::absolute(PathBuf::from(dir).join(file)).ok())
+            .find(|path| path.is_file());
+        let Some(source) = source else {
+            continue;
+        };
+        let Some(source) = source.to_str() else {
+            host.log(LogLevel::Warn, &format!("VISF overlay failed: {file} (non-UTF-8 path)"));
+            continue;
+        };
+
+        if host.files().overlay(target, source).is_some() {
+            host.log(LogLevel::Info, &format!("VISF overlay registered: {target}"));
+        } else {
+            host.log(LogLevel::Warn, &format!("VISF overlay failed: {target}"));
+        }
+    }
 }
 
 struct VisfPengvinMod {
     host: Host,
+    menu: Menu,
     portrait_probe: Option<u64>,
     strangers_art: Option<u64>,
 }
 
 impl NativeMod for VisfPengvinMod {
+    const HAS_OVERLAY: bool = true;
+    const HAS_KEY_LISTENER: bool = true;
     const HAS_MOUSE_LISTENER: bool = true;
 
     fn init(host: Host) -> Result<Self, String> {
@@ -725,6 +769,8 @@ impl NativeMod for VisfPengvinMod {
                 Err(e) => host.log(LogLevel::Warn, &format!("VISF data directory unavailable: {e}")),
             }
         }
+
+        register_ttdb_overlays(host);
 
         bbc_mods::host::set_is_readable(is_readable_shim);
         bbc_mods::host::set_read_bytes(read_bytes_shim);
@@ -746,7 +792,7 @@ impl NativeMod for VisfPengvinMod {
             ),
         );
 
-        let language = language::register(host, language_changed)
+        let (language, language_id) = language::register(host, language_changed)
             .ok_or_else(|| "VISF: could not register intimacy.language".to_owned())?;
         host.log(LogLevel::Info, &format!("VISF active language: {language:?}"));
         intimacy::set_language(language);
@@ -754,19 +800,35 @@ impl NativeMod for VisfPengvinMod {
         let portrait_probe = portrait_probe::start(host);
         intimacy::set_strangers_capture(portrait_capture::capture);
         intimacy::install(base);
-        mirror_switches_to_pengvin_config(host);
+        let menu = mirror_switches_to_pengvin_config(host, language, language_id);
         host.log(LogLevel::Info, "visf-pengvin: intimacy::install finished");
 
-        Ok(Self { host, portrait_probe, strangers_art })
+        Ok(Self { host, menu, portrait_probe, strangers_art })
+    }
+
+    fn tick(&self, _frame: u32, _dt: f64, _player_ready: bool) {
+        self.menu.tick(self.host);
+    }
+
+    fn overlay(&self, surface: &Overlay) {
+        self.menu.draw(self.host, surface);
+    }
+
+    fn on_key(&self, vk: u8, down: bool, _repeats: u16, _modifiers: u8) -> bool {
+        self.menu.on_key(self.host, vk, down)
     }
 
     fn on_mouse(&self, buttons: u8, dx: i32, dy: i32, wheel: i32) -> bool {
+        if self.menu.on_mouse(self.host, buttons, wheel) {
+            return true;
+        }
         intimacy::on_mouse_buttons(buttons);
         intimacy::on_mouse_event(dx, dy, wheel);
         false
     }
 
     fn shutdown(&self) {
+        self.menu.close(self.host);
         intimacy::set_strangers_enabled(false);
         intimacy::stop_strangers_capture();
         intimacy::set_strangers_art_ready(false);

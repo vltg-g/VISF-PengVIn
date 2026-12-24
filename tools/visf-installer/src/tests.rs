@@ -32,10 +32,11 @@ fn fixture() -> (TempDir, Job) {
 fn fresh() {
     let (_dir, j) = fixture();
     assert!(!j.installed());
-    j.run(false, &mut |_| {}).unwrap();
+    j.run(&mut |_| {}).unwrap();
     assert!(j.installed());
     assert!(j.target().join("packs/demo/pack.json").is_file());
     assert!(!j.target().join("unrelated").exists());
+    assert!(!j.target().join("overlays").exists());
     for file in configs(&j) {
         assert_eq!(language(&file), 1);
     }
@@ -62,7 +63,7 @@ fn install_and_update_leave_mod_switches_alone() {
     let state = "[enabled]\nvillain-wear = false\ncheat-menu = true\n";
     fs::create_dir_all(state_path.parent().unwrap()).unwrap();
     fs::write(&state_path, state).unwrap();
-    j.run(false, &mut |_| {}).unwrap();
+    j.run(&mut |_| {}).unwrap();
     assert_eq!(fs::read_to_string(&state_path).unwrap(), state);
     assert_eq!(
         fs::read_to_string(j.target().join("mod.toml")).unwrap(),
@@ -71,7 +72,7 @@ fn install_and_update_leave_mod_switches_alone() {
 
     let state = format!("{state}visf-pengvin = true\n");
     fs::write(&state_path, &state).unwrap();
-    j.run(false, &mut |_| {}).unwrap();
+    j.run(&mut |_| {}).unwrap();
     assert_eq!(fs::read_to_string(&state_path).unwrap(), state);
     assert_eq!(fs::read_to_string(&villain).unwrap(), "enabled = false\n");
 }
@@ -92,7 +93,7 @@ fn fresh_writes_the_selected_language_index() {
     let (_dir, mut j) = fixture();
     for &choice in Language::ALL {
         j.language = choice;
-        j.run(false, &mut |_| {}).unwrap();
+        j.run(&mut |_| {}).unwrap();
         for cfg in configs(&j) {
             assert_eq!(language(&cfg), i64::from(choice.index()));
         }
@@ -106,7 +107,7 @@ fn fresh_polish_without_template() {
     let (_dir, mut j) = fixture();
     fs::remove_dir_all(j.source.join("mod/config")).unwrap();
     j.language = Language::Polish;
-    j.run(false, &mut |_| {}).unwrap();
+    j.run(&mut |_| {}).unwrap();
     for cfg in configs(&j) {
         assert_eq!(language(&cfg), 0);
     }
@@ -124,7 +125,7 @@ fn update_keeps_settings_and_unique_backups() {
     }
     for choice in [Language::Polish, Language::English] {
         j.language = choice;
-        j.run(false, &mut |_| {}).unwrap();
+        j.run(&mut |_| {}).unwrap();
         for (i, cfg) in configs(&j).iter().enumerate() {
             assert_eq!(language(cfg), i64::from(choice.index()));
             assert_eq!(
@@ -154,11 +155,11 @@ fn update_keeps_settings_and_unique_backups() {
 #[test]
 fn invalid_config_aborts_before_package_replacement() {
     let (_dir, j) = fixture();
-    j.run(false, &mut |_| {}).unwrap();
+    j.run(&mut |_| {}).unwrap();
     fs::write(j.source.join("mod/libvisf_pengvin.so"), "new").unwrap();
     for cfg in configs(&j) {
         fs::write(&cfg, "invalid = [").unwrap();
-        assert!(j.run(false, &mut |_| {}).is_err());
+        assert!(j.run(&mut |_| {}).is_err());
         assert_eq!(fs::read_to_string(&cfg).unwrap(), "invalid = [");
         assert_eq!(
             fs::read(j.target().join("libvisf_pengvin.so")).unwrap(),
@@ -175,7 +176,7 @@ fn config_symlink_is_rejected_without_template() {
     fs::remove_dir_all(j.source.join("mod/config")).unwrap();
     fs::create_dir_all(j.mods_root.join(".pengvin")).unwrap();
     std::os::unix::fs::symlink(dir.path(), j.mods_root.join(".pengvin/config")).unwrap();
-    assert!(j.run(false, &mut |_| {}).is_err());
+    assert!(j.run(&mut |_| {}).is_err());
     assert!(!dir.path().join("visf-pengvin.toml").exists());
     assert!(!j.installed());
 }
@@ -185,23 +186,71 @@ fn missing_files() {
     let (_dir, mut j) = fixture();
     for (i, name) in [(1, "ttdb_ui.ttpf"), (2, "ttdb_peds_1_3.ttpf")] {
         j.selected[i] = true;
-        assert!(
-            j.run(false, &mut |_| {})
-                .unwrap_err()
-                .to_string()
-                .contains(name)
-        );
+        assert!(j.run(&mut |_| {}).unwrap_err().to_string().contains(name));
         j.selected[i] = false;
     }
-    assert!(j.run(true, &mut |_| {}).is_err());
     fs::remove_dir_all(j.source.join("mod/packs")).unwrap();
     assert!(
-        j.run(false, &mut |_| {})
+        j.run(&mut |_| {})
             .unwrap_err()
             .to_string()
             .contains("Missing mod")
     );
     assert!(!j.target().exists());
+}
+
+#[test]
+fn unchecked_patches_remove_only_their_overlays() {
+    let (_dir, mut j) = fixture();
+    j.run(&mut |_| {}).unwrap();
+    let ui = j.target().join(UI_OVERLAY);
+    let mandy = j.target().join(MANDY_OVERLAY);
+    let other = j.target().join("overlays/other.ttpf");
+    fs::create_dir_all(ui.parent().unwrap()).unwrap();
+    for path in [&ui, &mandy, &other] {
+        fs::write(path, "overlay").unwrap();
+    }
+    let stock = j.game.join("ttdb_ui.ttpf");
+    fs::write(&stock, "stock").unwrap();
+    j.run(&mut |_| {}).unwrap();
+    assert!(!ui.exists() && !mandy.exists());
+    assert_eq!(fs::read(&other).unwrap(), b"overlay");
+    assert_eq!(fs::read(&stock).unwrap(), b"stock");
+
+    fs::write(&mandy, "overlay").unwrap();
+    j.selected = [false; 3];
+    assert!(j.can_run());
+    j.run(&mut |_| {}).unwrap();
+    assert!(!mandy.exists());
+    assert!(!j.can_run());
+}
+
+#[test]
+fn failed_patch_keeps_game_and_existing_overlay_intact() {
+    let (_dir, mut j) = fixture();
+    for (index, rel, source) in [
+        (1, UI_OVERLAY, "data/ttdb/ui/ttdb_ui.ttpf"),
+        (2, MANDY_OVERLAY, "data/ttdb/peds/ttdb_peds_1_3.ttpf"),
+        (1, UI_OVERLAY, "ttdb_ui.ttpf"),
+        (2, MANDY_OVERLAY, "ttdb_peds_1_3.ttpf"),
+    ] {
+        let source = j.game.join(source);
+        fs::create_dir_all(source.parent().unwrap()).unwrap();
+        fs::write(&source, "invalid archive").unwrap();
+        let out = j.target().join(rel);
+        fs::create_dir_all(out.parent().unwrap()).unwrap();
+        fs::write(&out, "previous overlay").unwrap();
+        j.selected = [false; 3];
+        j.selected[index] = true;
+        let mut lines = Vec::new();
+        assert!(j.run(&mut |line| lines.push(line.to_owned())).is_err());
+        assert!(!lines.is_empty(), "patcher must be reached");
+        assert_eq!(fs::read(&source).unwrap(), b"invalid archive");
+        assert!(!pester_ui_patcher::backup_path_for(&source).exists());
+        assert_eq!(fs::read(&out).unwrap(), b"previous overlay");
+        assert_eq!(fs::read_dir(out.parent().unwrap()).unwrap().count(), 1);
+        fs::remove_file(source).unwrap();
+    }
 }
 
 #[test]
@@ -223,14 +272,13 @@ fn config_search() {
 }
 
 #[test]
-fn patch_or_restore_does_not_change_the_language() {
+fn patch_only_does_not_change_the_language() {
     let (_dir, mut j) = fixture();
-    j.run(false, &mut |_| {}).unwrap();
+    j.run(&mut |_| {}).unwrap();
     j.language = Language::Polish;
     j.selected = [false, true, false];
-    let err = j.run(false, &mut |_| {}).unwrap_err();
+    let err = j.run(&mut |_| {}).unwrap_err();
     assert!(err.to_string().contains("Brakuje pliku gry"));
-    assert!(j.run(true, &mut |_| {}).is_err());
     for path in configs(&j) {
         assert_eq!(language(&path), 1);
     }
@@ -253,7 +301,7 @@ fn read_report(path: &Path) -> std::collections::BTreeMap<String, String> {
 fn export_without_logs_masks_home_and_respects_mod_switches() {
     let (dir, j) = fixture();
     let home = dir.path();
-    j.run(false, &mut |_| {}).unwrap();
+    j.run(&mut |_| {}).unwrap();
     let state = "[enabled]\nvisf-pengvin = true\nextra = true\noff = false\n";
     let switches = j.mods_root.join(".pengvin/state.toml");
     fs::write(&switches, state).unwrap();
@@ -272,9 +320,9 @@ fn export_without_logs_masks_home_and_respects_mod_switches() {
     for path in configs(&j) {
         fs::write(path, &private).unwrap();
     }
-    let backup = j.game.join("data/ttdb/ui/ttdb_ui.ttpf.bbc-orig");
-    fs::create_dir_all(backup.parent().unwrap()).unwrap();
-    fs::write(&backup, "original").unwrap();
+    let overlay = j.target().join(UI_OVERLAY);
+    fs::create_dir_all(overlay.parent().unwrap()).unwrap();
+    fs::write(&overlay, "patched").unwrap();
 
     let (path, url) = crate::report::generate(&j, home, "example-login").unwrap();
     assert_eq!(path.parent(), Some(home));
@@ -307,11 +355,12 @@ fn export_without_logs_masks_home_and_respects_mod_switches() {
         "visf-pengvin | 1.2 | enabled",
         "1 directories, 1 .panim",
         "3 bytes, SHA-256 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-        "ttdb_ui.ttpf.bbc-orig: true",
+        "overlays/ttdb_ui.ttpf: true",
+        "overlays/ttdb_peds_1_3.ttpf: false",
     ] {
         assert!(report.contains(expected), "{report}");
     }
-    assert_eq!(fs::read_to_string(backup).unwrap(), "original");
+    assert_eq!(fs::read_to_string(overlay).unwrap(), "patched");
     assert_eq!(fs::read_to_string(switches).unwrap(), state);
     for path in configs(&j) {
         assert_eq!(fs::read_to_string(path).unwrap(), private);
@@ -493,9 +542,56 @@ fn browse_accepts_parent_and_mod_directory() {
     for picked in [&root, &target] {
         job.mods_root = selected_root(picked.clone());
         assert_eq!(job.target(), target);
-        job.run(false, &mut |_| {}).unwrap();
+        job.run(&mut |_| {}).unwrap();
         assert!(target.join("packs/demo/pack.json").is_file());
         assert!(root.join(".pengvin/config/visf-pengvin.toml").is_file());
         assert!(!target.join(MOD_ID).exists());
     }
+}
+
+#[test]
+#[ignore = "requires VISF_TEST_GAME_DIR with local stock TTPF archives"]
+fn patches_stock_archives_into_mod_overlays() {
+    use sha2::{Digest, Sha256};
+
+    let (_dir, mut j) = fixture();
+    j.game = std::env::var_os("VISF_TEST_GAME_DIR").unwrap().into();
+    let sources = [
+        pester_ui_patcher::resolve_ttpf(&j.game),
+        mandy_areola_patcher::resolve_ttpf(&j.game),
+    ];
+    let digest = |path: &Path| {
+        let mut hash = Sha256::new();
+        std::io::copy(&mut fs::File::open(path).unwrap(), &mut hash).unwrap();
+        hash.finalize()
+    };
+    let before = sources.each_ref().map(|path| digest(path));
+    let backups = sources
+        .each_ref()
+        .map(|path| pester_ui_patcher::backup_path_for(path).exists());
+    j.selected = [true, true, true];
+    j.run(&mut |_| {}).unwrap();
+    let ui = j.target().join(UI_OVERLAY);
+    let mandy = j.target().join(MANDY_OVERLAY);
+    assert_eq!(
+        pester_ui_patcher::inspect(&ui).state,
+        pester_ui_patcher::PatchState::Patched
+    );
+    assert_eq!(
+        mandy_areola_patcher::inspect(&mandy).state,
+        mandy_areola_patcher::PatchState::Patched
+    );
+    j.selected = [true, true, false];
+    j.run(&mut |_| {}).unwrap();
+    assert!(ui.is_file() && !mandy.exists());
+    j.selected = [true, false, false];
+    j.run(&mut |_| {}).unwrap();
+    assert!(!ui.exists());
+    assert_eq!(sources.each_ref().map(|path| digest(path)), before);
+    assert_eq!(
+        sources
+            .each_ref()
+            .map(|path| pester_ui_patcher::backup_path_for(path).exists()),
+        backups
+    );
 }

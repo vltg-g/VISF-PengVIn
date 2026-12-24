@@ -141,7 +141,6 @@ mod tests {
             assert!(value.contains("Rosie"), "{code}: {value}");
             check(text.scene_speed(1.25));
             check(text.companion_tip(10, "Alex", 42));
-            check(text.installer_skipped("x.bak"));
             check(text.installer_missing_file("a.ttpf"));
             check(text.installer_missing_package("lib.so", "/pkg"));
             check(text.installer_invalid_config("cfg.toml"));

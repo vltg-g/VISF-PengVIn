@@ -1,4 +1,4 @@
-use crate::install::{CFG, Job, LIB, MOD_ID};
+use crate::install::{CFG, Job, LIB, MANDY_OVERLAY, MOD_ID, UI_OVERLAY};
 use anyhow::{Context, Result};
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use sha2::{Digest, Sha256};
@@ -259,21 +259,21 @@ fn library(path: &Path) -> io::Result<String> {
     Ok(format!("{size} bytes, SHA-256 {:x}", hash.finalize()))
 }
 
-fn patches(game: &Path) -> (String, String) {
-    if !game.is_dir() {
-        return (
-            "Pester UI and Mandy texture: unknown (no game directory)".into(),
-            String::new(),
-        );
-    }
-    let ui = pester_ui_patcher::inspect(game);
-    let skin = mandy_areola_patcher::inspect(game);
+fn patches(target: &Path) -> (String, String) {
+    let ui = target.join(UI_OVERLAY);
+    let skin = target.join(MANDY_OVERLAY);
+    let ui_present = ui.is_file();
+    let skin_present = skin.is_file();
+    let ui_state = ui_present.then(|| format!("{:?}", pester_ui_patcher::inspect(&ui).state));
+    let skin_state =
+        skin_present.then(|| format!("{:?}", mandy_areola_patcher::inspect(&skin).state));
     (
-        format!("Pester UI: {:?}, Mandy texture: {:?}", ui.state, skin.state),
         format!(
-            "ttdb_ui.ttpf.bbc-orig: {} ({})\nttdb_peds_1_3.ttpf.bbc-orig: {} ({})",
-            ui.backup_exists, ui.detail, skin.backup_exists, skin.detail
+            "Pester UI overlay: {}, Mandy texture overlay: {}",
+            ui_state.as_deref().unwrap_or("absent"),
+            skin_state.as_deref().unwrap_or("absent")
         ),
+        format!("overlays/ttdb_ui.ttpf: {ui_present}\noverlays/ttdb_peds_1_3.ttpf: {skin_present}"),
     )
 }
 
@@ -585,7 +585,7 @@ pub(crate) fn generate(job: &Job, home: &Path, user: &str) -> Result<(PathBuf, S
     let lib = library(&target.join(LIB)).unwrap_or_else(|e| format!("missing or unreadable ({e})"));
     let (packs, panims) = pack_counts(&target.join("packs"));
     let (list, others, conflicts) = mods(&job.mods_root);
-    let (patch, details) = patches(&job.game);
+    let (patch, details) = patches(&target);
     let xdg_state = env::var_os("XDG_STATE_HOME").map(PathBuf::from);
     let resolved_game = job
         .game

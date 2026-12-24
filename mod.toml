@@ -1,6 +1,7 @@
 name = "VISF Intimacy"
-version = "0.1.4-wip"
+version = "0.1.5-wip"
 author = "VISF / PengVIn port"
 description = "Launch the game once to initialize the mod. Configuration options will appear here after the first launch."
 library = "libvisf_pengvin.so"
+abi = "1.8"
 enabled = false

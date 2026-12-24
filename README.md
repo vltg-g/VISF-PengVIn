@@ -4,17 +4,23 @@
 
 > [!IMPORTANT]
 > 
-> **Target Runtime & Compatibility Warning:** This port targets **PengVIn** `0.3.2` **(stable)**. Unstable nightly builds are not supported (they can cause frozen/stacked characters without animation). Running VISF alongside other mods may cause bugs or hook conflicts — if you hit `HOOK_BYTES_DIFFER` on `crSkeleton::PoseAndUpdateFused` or unexpected behavior, disable other mods (`VISE`, `ViceHook`, `Kerosene`, `Villain Wear`) in **PengVIn Launcher → Mods** and test VISF standalone.
+> **Target Runtime & Compatibility Warning:** This port targets **PengVIn** `0.3.2` **(stable)** with native mod ABI `1.8`. Unstable nightly builds are not supported (they can cause frozen/stacked characters without animation). Running VISF alongside other mods may cause bugs or hook conflicts — if you hit `HOOK_BYTES_DIFFER` on `crSkeleton::PoseAndUpdateFused` or unexpected behavior, disable other mods (`VISE`, `ViceHook`, `Kerosene`, `Villain Wear`) in **PengVIn Launcher → Mods** and test VISF standalone.
 >
 > **No Support for Third-Party Mods or Upstream Issues:** Do not open Linux/PengVIn issues in the upstream repository. We also do not provide support or compatibility for other mods or external frameworks/loaders.
 
-VISF (VI Sex Framework) is a native pair and trio animation framework for an Xbox title running on PengVIn (Linux) — built with native engine integration (zero savegame mutation, zero external overlays, full keyboard, mouse, and controller support).
+VISF (VI Sex Framework) is a native pair and trio animation framework for an Xbox title running on PengVIn (Linux) — built with native engine integration (zero savegame mutation, native PengVIn overlays, full keyboard, mouse, and controller support).
 
 ## Languages
 
 VISF supports all **13 languages** of the Xbox title. **English (`en`)** is the default and fallback. The other languages are Polish (`pl`), French (`fr`), German (`de`), Italian (`it`), Spanish (Spain, `es-ES`), Spanish (Mexico, `es-MX`), Brazilian Portuguese (`pt-BR`), Russian (`ru`), Japanese (`ja`), Korean (`ko`), Simplified Chinese (`zh-CN`), and Traditional Chinese (`zh-TW`).
 
-Choose a language from the **Language** dropdown in `visf-installer` or under **PengVIn Launcher → Mods → Language** after the first launch. Restart the game to apply changes made in the Launcher.
+Choose a language from the **Language** dropdown in `visf-installer`, the **General** tab of the in-game `F4` settings menu, or under **PengVIn Launcher → Mods → Language** after the first launch. Restart the game to apply changes made in the Launcher.
+
+## What's New in `v0.1.5-wip`
+
+- **Native file overlays (PengVIn ABI 1.8):** Optional texture patches are now generated as copies in `visf-pengvin/overlays/` instead of patching game archives in-place. The installer removes the corresponding overlay when a patch is unchecked on Install / Update.
+- **In-game Settings Menu:** Press `F4` to open the native VISF settings panel and `F4` or `Esc` to close it. Settings are organized into three tabs: **General**, **Keyboard & Mouse**, and **Controller**.
+- **Version Display:** The current VISF version is shown in the in-game settings menu and in `visf-installer`.
 
 ## What's New in `v0.1.4-wip`
 
@@ -86,7 +92,7 @@ Choose a language from the **Language** dropdown in `visf-installer` or under **
 - Skin-tone-matched `mr1` male NPC genitals (Caucasian, Deep Brown/Black, Olive/Latino, Fair/Asian) with 6-bone erection posing, 42-slot full strip, male-to-female cunnilingus/facesitting/69 oral tracking, 5 Lucia packs (46 positions), all 15 safehouses + multi-floor arrival, true native `REL_PLAYER_ALLY` + `CPedGroup` companion AI, and automatic Character-Swapped Mandy (`0x1EE1_EFB2` / `0x768F_20FB`) & Vicki (`0x0D0F_4C0D` / stage chest) anatomy detection.
 
 ### Configuration & Customizable Keybinds (`config/visf-pengvin.toml` / `intimacy-keys.ini`)
-- There is no VISF page inside the in-game pause menu. Configure the mod in **PengVIn Launcher → Mods** or via `config/visf-pengvin.toml` (settings sync automatically to `intimacy-keys.ini` on launch).
+- Open the native VISF settings panel with `F4` and close it with `F4` or `Esc`. Use its **General**, **Keyboard & Mouse**, and **Controller** tabs to configure VISF in-game. Settings are also available in **PengVIn Launcher → Mods** or via `config/visf-pengvin.toml` (settings sync automatically to `intimacy-keys.ini` on launch).
 - Live hot-reloading keybinds (~1.5s) supporting single keys, 2-input KB+M combos (`Ctrl+E`, `Alt+WheelUp`), mouse buttons (`LMB`/`RMB`/`MMB`/`Mouse4`/`Mouse5`), scroll wheel zoom (`WheelUp`/`WheelDown`), `Shift`/`Ctrl`/`Alt` modifier mapping via `key_down_shim`, `kb_move_mod` hold-to-move/rotate (`Shift` by default), and arbitrary 2-button controller combos (`LB+Y`, `LT+X`, `L3+Y`, plus PlayStation aliases via standard `ioPad` input; direct USB DualSense haptics, adaptive triggers, and rumble are not included).
 - **Device-Aware Native `CUiPrompt` Keycap Icons & Flag 13 Coexistence:** Renders real native keycap icons with zero fake bracket text, live-switching between KB+M keycaps and controller icons as you switch devices, plus native in-scene gameplay control lock (`CControlMgr::UpdateIdleCheck`).
 
@@ -157,12 +163,12 @@ Choose a language from the **Language** dropdown in `visf-installer` or under **
 
 ### Installer (recommended)
 1. Close the game, download `visf-pengvin.tar.gz` (or `.zip`) from GitHub Releases, extract it anywhere (keeping `visf-installer` next to `visf-pengvin/`), and launch `visf-installer` by double-clicking it or running `./visf-installer` in a terminal.
-2. Pick your language and click **Install / Update** to install the mod and all **25 packs (196 positions)**. Optional texture patches are off by default — confirm your game folder and check them before installing if you want them.
+2. Pick your language and click **Install / Update** to install the mod and all **25 packs (196 positions)**. Optional texture patches are off by default — confirm your game folder and check them before installing if you want them. The installer generates patched copies under `visf-pengvin/overlays/` for PengVIn ABI 1.8 and leaves the original game archives untouched.
 3. Open **PengVIn Launcher → Mods** and enable **VISF Intimacy**.
 
 ### Manual
 1. Close the game and copy `visf-pengvin/` to `~/.local/share/PengVIn/mods/visf-pengvin/` (or your custom `title.mods` directory from PengVIn's `config.toml`).
-2. *(Optional)* Download `pester-ui-patcher` (portraits & app icons in `ttdb_ui.ttpf`) and `mandy-areola-patcher` (Mandy's chest texture in `ttdb_peds_1_3.ttpf`), run `chmod +x pester-ui-patcher mandy-areola-patcher`, and launch either for its GUI. CLI flags for both: `--status <game>`, `--patch <game>`, `--restore <game>`, `--patch-copy <src.ttpf> <out.ttpf>` (backups are saved as `.bbc-orig`).
+2. *(Optional)* Download `pester-ui-patcher` (portraits & app icons in `ttdb_ui.ttpf`) and `mandy-areola-patcher` (Mandy's chest texture in `ttdb_peds_1_3.ttpf`), run `chmod +x pester-ui-patcher mandy-areola-patcher`, and create an `overlays/` directory inside the installed mod folder. Use `--patch-copy <src.ttpf> <out.ttpf>` with the original archive as input and `overlays/ttdb_ui.ttpf` or `overlays/ttdb_peds_1_3.ttpf` inside the mod folder as output. PengVIn ABI 1.8 loads these overlays without modifying the game archives.
 3. Open **PengVIn Launcher → Mods** and enable **VISF Intimacy**.
 
 ### Via PengVIn Launcher (Builds from Source, Requires Rust)

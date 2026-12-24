@@ -10,6 +10,8 @@ use visf_locales::{LANGUAGE_KEY, Language};
 pub(crate) const LIB: &str = "libvisf_pengvin.so";
 pub(crate) const CFG: &str = "config/visf-pengvin.toml";
 pub(crate) const MOD_ID: &str = "visf-pengvin";
+pub(crate) const UI_OVERLAY: &str = "overlays/ttdb_ui.ttpf";
+pub(crate) const MANDY_OVERLAY: &str = "overlays/ttdb_peds_1_3.ttpf";
 
 pub fn detect(home: &Path, xdg: Option<PathBuf>) -> Option<PathBuf> {
     config_path(home, xdg, &["game"])
@@ -66,57 +68,56 @@ impl Job {
         target.join(LIB).is_file() && target.join("mod.toml").is_file()
     }
 
-    pub fn run(&self, restore: bool, log: &mut dyn FnMut(&str)) -> Result<()> {
+    pub fn can_run(&self) -> bool {
+        self.selected.contains(&true)
+            || [UI_OVERLAY, MANDY_OVERLAY]
+                .iter()
+                .any(|path| self.target().join(path).is_file())
+    }
+
+    pub fn run(&self, log: &mut dyn FnMut(&str)) -> Result<()> {
         let text = self.language.catalog();
         let [install, ui, skin] = self.selected;
-        if restore || ui || skin {
+        ensure!(self.can_run(), text.installer_select_component);
+        if ui || skin {
             ensure!(self.game.is_dir(), text.installer_choose_folder);
         }
         let a = pester::resolve_ttpf(&self.game);
         let b = mandy::resolve_ttpf(&self.game);
-        if restore {
-            let mut errors = Vec::new();
-            let mut found = false;
-            for (file, backup, is_ui) in [
-                (&a, pester::backup_path_for(&a), true),
-                (&b, mandy::backup_path_for(&b), false),
-            ] {
-                if !backup.is_file() {
-                    log(&text.installer_skipped(backup.display()));
-                    continue;
-                }
-                found = true;
-                let result = if is_ui {
-                    pester::restore_original(&self.game, &mut *log)
-                } else {
-                    mandy::restore_original(&self.game, &mut *log)
-                };
-                if let Err(e) = result {
-                    errors.push(format!("{}: {e}", file.display()));
-                }
-            }
-            ensure!(errors.is_empty(), "{}", errors.join("\n"));
-            ensure!(found, text.installer_no_backups);
-            return Ok(());
-        }
-        ensure!(install || ui || skin, text.installer_select_component);
         for (enabled, file) in [(ui, &a), (skin, &b)] {
             ensure!(
                 !enabled || file.is_file(),
                 text.installer_missing_file(file.display())
             );
         }
+        let target = self.target();
+        for rel in [UI_OVERLAY, MANDY_OVERLAY] {
+            validate_destination(&target, Path::new(rel))?;
+        }
         if install {
             self.install(log)?;
         }
+        for (enabled, rel) in [(ui, UI_OVERLAY), (skin, MANDY_OVERLAY)] {
+            let out = target.join(rel);
+            if !enabled && out.try_exists()? {
+                fs::remove_file(&out).with_context(|| out.display().to_string())?;
+                log(&format!("Removed {rel}"));
+            }
+        }
         if ui {
             log("Pester UI • ttdb_ui.ttpf");
-            pester::apply_patch_in_place(&a, &mut *log).map_err(anyhow::Error::msg)?;
+            let out = target.join(UI_OVERLAY);
+            let stage = overlay_stage(&out)?;
+            pester::write_patched_copy(&a, stage.path(), &mut *log).map_err(anyhow::Error::msg)?;
+            stage.persist(&out)?;
             log("Pester UI OK");
         }
         if skin {
             log("Mandy • ttdb_peds_1_3.ttpf");
-            mandy::apply_patch_in_place(&b, &mut *log).map_err(anyhow::Error::msg)?;
+            let out = target.join(MANDY_OVERLAY);
+            let stage = overlay_stage(&out)?;
+            mandy::write_patched_copy(&b, stage.path(), &mut *log).map_err(anyhow::Error::msg)?;
+            stage.persist(&out)?;
             log("Mandy OK");
         }
         Ok(())
@@ -209,6 +210,12 @@ impl Job {
         log("VISF-PengVIn OK");
         Ok(())
     }
+}
+
+fn overlay_stage(out: &Path) -> Result<tempfile::NamedTempFile> {
+    let dir = out.parent().context("Invalid overlay path")?;
+    fs::create_dir_all(dir)?;
+    Ok(tempfile::NamedTempFile::new_in(dir)?)
 }
 
 fn collect(root: &Path, rel: &Path, files: &mut Vec<PathBuf>) -> Result<()> {

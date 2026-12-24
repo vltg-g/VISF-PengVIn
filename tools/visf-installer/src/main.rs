@@ -24,7 +24,7 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        "VISF-PengVIn Installer",
+        &format!("VISF-PengVIn Installer v{}", env!("CARGO_PKG_VERSION")),
         opts,
         Box::new(|cc| {
             let home = env::var_os("HOME")
@@ -71,7 +71,6 @@ enum Event {
 }
 enum Action {
     Install,
-    Restore,
     Report,
 }
 struct App {
@@ -97,8 +96,7 @@ impl App {
             };
             let result = match action {
                 Action::Report => report::export(&job, &home, &mut log),
-                Action::Install => job.run(false, &mut log),
-                Action::Restore => job.run(true, &mut log),
+                Action::Install => job.run(&mut log),
             };
             let _ = tx.send(Event::Done(result));
             ctx.request_repaint();
@@ -180,6 +178,7 @@ impl eframe::App for App {
                             .size(18.)
                             .color(MINT),
                     );
+                    ui.label(format!("v{}", env!("CARGO_PKG_VERSION")));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.add_enabled_ui(!busy, |ui| {
                             egui::ComboBox::from_id_salt("language")
@@ -252,14 +251,14 @@ impl eframe::App for App {
                             ui.set_width(ui.available_width());
                             let [install, pester, mandy] = &mut self.job.selected;
                             ui.checkbox(install, ui_text.installer_install_mod);
-                            ui.small(ui_text.installer_patch_notice);
                             ui.checkbox(pester, ui_text.installer_patch_pester)
                                 .on_hover_text("ttdb_ui.ttpf");
                             ui.checkbox(mandy, ui_text.installer_patch_mandy_texture)
                                 .on_hover_text("ttdb_peds_1_3.ttpf");
+                            ui.small(ui_text.installer_patch_notice);
                         });
                         ui.horizontal(|ui| {
-                            let size = [(ui.available_width() - 10.) / 2., 38.];
+                            let size = [ui.available_width(), 38.];
                             let button = egui::Button::new(
                                 RichText::new(ui_text.installer_install_update)
                                     .strong()
@@ -267,18 +266,8 @@ impl eframe::App for App {
                             )
                             .fill(MINT)
                             .min_size(size.into());
-                            if ui
-                                .add_enabled(self.job.selected.contains(&true), button)
-                                .clicked()
-                            {
+                            if ui.add_enabled(self.job.can_run(), button).clicked() {
                                 self.start(ctx.clone(), Action::Install);
-                            }
-                            if ui
-                                .add_sized(size, egui::Button::new(ui_text.installer_restore))
-                                .on_hover_text(ui_text.installer_restore_hint)
-                                .clicked()
-                            {
-                                self.start(ctx.clone(), Action::Restore);
                             }
                         });
                     });

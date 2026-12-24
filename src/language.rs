@@ -1,4 +1,7 @@
-use pengvin_mod::{Host, config::ConfigChoiceFn};
+use pengvin_mod::{
+    Host,
+    config::{ConfigChoiceFn, ConfigId},
+};
 use std::path::Path;
 use visf_locales::LANGUAGE_KEY;
 
@@ -14,7 +17,7 @@ fn saved_choice(text: &str) -> Option<Language> {
 
 // PengVIn copies the label before it returns the first choice handle. Use the
 // saved file for that label alone. The SDK controls the actual session choice.
-pub fn register(host: Host, callback: ConfigChoiceFn) -> Option<Language> {
+pub fn register(host: Host, callback: ConfigChoiceFn) -> Option<(Language, ConfigId)> {
     let initial = Path::new(host.data_dir())
         .parent()
         .and_then(Path::parent)
@@ -36,7 +39,7 @@ pub fn register(host: Host, callback: ConfigChoiceFn) -> Option<Language> {
         Some(callback),
         0,
     )?;
-    Some(Language::from_index(cfg.get_choice(id)))
+    Some((Language::from_index(cfg.get_choice(id)), id))
 }
 
 #[cfg(test)]
