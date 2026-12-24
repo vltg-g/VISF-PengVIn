@@ -394,10 +394,29 @@ fn detour_shim(
         }
     }
 
-    Err(format!(
+    let mut error = format!(
         "detours.install failed at {target:#x}: {} ({code})",
         hook_err_name(code)
-    ))
+    );
+    if code == HOOK_BYTES_DIFFER {
+        let n = entry.len().min(16);
+        let mut found = [0u8; 16];
+        if host.memory().read(target, &mut found[..n]) {
+            error.push_str(&format!(" live={:02x?}", &found[..n]));
+        } else {
+            error.push_str(" live=<unreadable>");
+        }
+        error.push_str(&format!(" expected={:02x?}", &entry[..n]));
+
+        let detours_more = host.raw().detours_more;
+        let mut orig = [0u8; 16];
+        if n != 0
+            && unsafe { (detours_more.original_bytes)(detours_more.ctx, target, orig.as_mut_ptr(), n) }
+        {
+            error.push_str(&format!(" orig={:02x?}", &orig[..n]));
+        }
+    }
+    Err(error)
 }
 
 unsafe extern "C" fn on_bool_change(user: usize, _id: u32, value: bool) {

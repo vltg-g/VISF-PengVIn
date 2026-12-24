@@ -317,33 +317,67 @@ fn export_without_logs_masks_home_and_respects_mod_switches() {
 }
 
 #[test]
-fn export_uses_downloads_and_redacts_log_tail() {
+fn export_includes_log_sections_and_redacts_diagnostics() {
     let (dir, j) = fixture();
     let home = dir.path();
     let runs = home.join(".local/state/PengVIn/runs");
     fs::create_dir_all(&runs).unwrap();
     fs::create_dir(home.join("Downloads")).unwrap();
+    for (name, enabled) in [("ViSe", true), ("VICEHOOK", false), ("villain-extra", true)] {
+        let dir = j.mods_root.join(name);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("mod.toml"), format!("enabled = {enabled}")).unwrap();
+    }
+    let mismatch = format!(
+        "intimacy: FAILED TO HOOK entry HOOK_BYTES_DIFFER live=90 expected=91 orig=92 path={} example-login",
+        home.display()
+    );
+    let game_log = runs.join("example-login.log");
     fs::write(
-        runs.join("example-login.log"),
+        &game_log,
         format!(
-            "old-marker{}\n{} example-login\nintimacy: 12/13 hooks placed + pad=true",
-            "x".repeat(220 * 1024),
-            home.display()
+            "PengVIn version=0.3.1-nightly commit=abcd\nbuild          retail (1234)\nstartup only\n{}\n{mismatch}\n{mismatch}\nWARN stream_pager::vram spam\nERROR PresentX spam\nintimacy: 12/13 hooks placed + pad=true\n{}\ntail only\n",
+            "quiet line\n".repeat(16_000),
+            "quiet line\n".repeat(16_000),
         ),
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(&game_log, runs.join("last.log")).unwrap();
+    fs::write(
+        runs.join("example-login.kernel.log"),
+        format!("old kernel line\n{}\nkernel tail\n", "k".repeat(70 * 1024)),
     )
     .unwrap();
     let (path, url) = crate::report::generate(&j, home, "example-login").unwrap();
     assert!(path.starts_with(home.join("Downloads")));
     let entries = read_report(&path);
     let logs = &entries["logs.txt"];
-    assert!(logs.contains("<HOME> <HOME>"));
-    assert!(
-        !logs.contains("example-login")
-            && !logs.contains("old-marker")
-            && !logs.contains(home.to_str().unwrap())
-    );
+    for section in ["HEAD", "FILTERED", "TAIL"] {
+        assert_eq!(logs.matches(&format!("--- {section} ---")).count(), 1);
+    }
+    for expected in ["startup only", "tail only", "kernel tail"] {
+        assert!(logs.contains(expected));
+    }
+    for omitted in ["old kernel line", "last.log", "PresentX spam", "vram spam"] {
+        assert!(!logs.contains(omitted));
+    }
+    assert_eq!(logs.matches("HOOK_BYTES_DIFFER").count(), 1);
+    assert!(logs.len() <= 256 * 1024);
     assert!(url.contains("12%2F13") && !url.contains("example-login"));
-    assert!(!entries["report.txt"].contains("Other enabled mods detected"));
+    let report = &entries["report.txt"];
+    assert!(report.starts_with("CONFLICTING MODS ENABLED: ViSe\n"));
+    for expected in [
+        "PengVIn & Hooks",
+        "WARNING: unsupported PengVIn build",
+        "version=0.3.1-nightly commit=abcd",
+        "Game build: retail (1234)",
+        "HOOK_BYTES_DIFFER live=90 expected=91 orig=92 path=<HOME> <HOME>",
+    ] {
+        assert!(report.contains(expected), "{report}");
+    }
+    for text in [logs, report] {
+        assert!(!text.contains("example-login") && !text.contains(home.to_str().unwrap()));
+    }
 }
 
 #[test]
