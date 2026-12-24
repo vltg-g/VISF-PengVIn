@@ -2,7 +2,7 @@
 
 Build with `cargo build --release --locked` in this directory. Both sibling patcher crates are linked into `target/release/visf-installer`. Run `cargo test --release` for isolated unit tests under /tmp.
 
-Place the executable beside the unpacked release folder.
+Place the executable beside the unpacked VISF-PengVIn v0.1.3-wip release folder. Its `packs/` directory contains 25 packs and 196 positions.
 
 ```
 visf-installer

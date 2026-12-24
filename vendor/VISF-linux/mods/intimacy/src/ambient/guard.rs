@@ -4,6 +4,9 @@
 use crate::rva::{self, EntityRef16};
 use std::sync::OnceLock;
 
+// Mission and free-roam transitions were verified in-game on PengVIn 0.3.1.
+pub(super) const MISSION_STATE_VERIFIED: bool = true;
+
 const STAMP: u32 = 0x6af783d4;
 const IMAGE_SIZE: u32 = 0xb06d000;
 const STORY_FLAG: usize = 0x9e40e38;

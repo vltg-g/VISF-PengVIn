@@ -299,7 +299,9 @@ fn export_without_logs_masks_home_and_respects_mod_switches() {
     let report = &entries["report.txt"];
     for expected in [
         "Other enabled mods detected",
+        "Known conflicts enabled: none",
         "other enabled mods: 1",
+        "Intimacy hooks placed: unavailable (no count in logs)",
         "extra | 1.2 | enabled",
         "off | 1.2 | disabled",
         "visf-pengvin | 1.2 | enabled",
@@ -317,9 +319,58 @@ fn export_without_logs_masks_home_and_respects_mod_switches() {
 }
 
 #[test]
-fn export_includes_log_sections_and_redacts_diagnostics() {
-    let (dir, j) = fixture();
+fn export_masks_the_game_directory_under_home() {
+    let (dir, mut job) = fixture();
     let home = dir.path();
+    job.game = home.join("Games/custom game library");
+    fs::create_dir_all(&job.game).unwrap();
+    let runs = home.join(".local/state/PengVIn/runs");
+    fs::create_dir_all(&runs).unwrap();
+    fs::write(
+        runs.join("game.log"),
+        format!(
+            "INFO pengvin_hle::modules::files: virtual drive drive=G root={}\n",
+            job.game.display()
+        ),
+    )
+    .unwrap();
+
+    let (path, _) = crate::report::generate(&job, home, "example-login").unwrap();
+    let entries = read_report(&path);
+    let logs = &entries["logs.txt"];
+    assert!(logs.contains("virtual drive drive=G root=<GAME>\n"));
+    assert!(!logs.contains("custom game library"));
+}
+
+#[test]
+fn export_prefers_xdg_download_dir_then_localized_fallbacks() {
+    let (dir, job) = fixture();
+    let home = dir.path();
+    let config = home.join(".config/user-dirs.dirs");
+    fs::create_dir(config.parent().unwrap()).unwrap();
+    fs::write(&config, "XDG_DOWNLOAD_DIR=\"$HOME/Custom Downloads\"\n").unwrap();
+
+    for folder in ["Custom Downloads", "Downloads", "Pobrane"] {
+        fs::create_dir(home.join(folder)).unwrap();
+    }
+    for folder in ["Custom Downloads", "Downloads", "Pobrane", ""] {
+        let expected = home.join(folder);
+        let (path, _) = crate::report::generate(&job, home, "example-login").unwrap();
+        assert_eq!(path.parent(), Some(expected.as_path()));
+        fs::remove_file(path).unwrap();
+        if !folder.is_empty() {
+            fs::remove_dir(expected).unwrap();
+        }
+    }
+}
+
+#[test]
+fn export_includes_log_sections_and_redacts_diagnostics() {
+    let (dir, mut j) = fixture();
+    let home = &dir.path().join("home");
+    let game = j.game;
+    j.game = dir.path().join("custom game library");
+    std::os::unix::fs::symlink(&game, &j.game).unwrap();
     let runs = home.join(".local/state/PengVIn/runs");
     fs::create_dir_all(&runs).unwrap();
     fs::create_dir(home.join("Downloads")).unwrap();
@@ -336,16 +387,26 @@ fn export_includes_log_sections_and_redacts_diagnostics() {
     fs::write(
         &game_log,
         format!(
-            "PengVIn version=0.3.1-nightly commit=abcd\nbuild          retail (1234)\nstartup only\n{}\n{mismatch}\n{mismatch}\nWARN stream_pager::vram spam\nERROR PresentX spam\nintimacy: 12/13 hooks placed + pad=true\n{}\ntail only\n",
+            "PengVIn version=0.3.1-nightly commit=abcd\nbuild          retail (1234)\nstartup only\nvirtual drive root=\"{}/data\"\n{}\n{mismatch}\n{mismatch}\nWARN stream_pager::vram spam\nERROR PresentX spam\n2026-12-24T07:10:24Z INFO pengvin_runtime::mods: [intimacy] 12/13 hooks placed + pad=true mod_id=\"visf-pengvin\"\nINFO another mod: 5/5 hooks placed\n{}\ntail only root={}/data peer=172.31.5.6:8080 mac=aa-bb-cc-dd-ee-ff iface=\"wlan-private\"\n",
+            j.game.display(),
             "quiet line\n".repeat(16_000),
             "quiet line\n".repeat(16_000),
+            game.display(),
         ),
     )
     .unwrap();
     std::os::unix::fs::symlink(&game_log, runs.join("last.log")).unwrap();
     fs::write(
         runs.join("example-login.kernel.log"),
-        format!("old kernel line\n{}\nkernel tail\n", "k".repeat(70 * 1024)),
+        format!(
+            "old kernel line\n{} [UFW BLOCK] IN=blocked-iface\n\
+            gru 24 08:11:19 test-machine kernel: [UFW BLOCK] IN=blocked-iface SRC=10.4.3.2\n\
+            gru 24 08:11:21 test-machine kernel: [UFW AUDIT] IN=private-iface OUT= MAC=01:23:45:67:89:ab:cd:ef:12:34:56:78:08:00 SRC=192.168.12.3 DST=8.8.8.8\n\
+            gru 24 08:11:22 test-machine kernel: r8169 0000:03:00.0 private-iface: Link is Down\n\
+            gru 24 08:11:23 test-machine kernel: kernel tail path={}/driver.log\n",
+            "k".repeat(70 * 1024),
+            j.game.display(),
+        ),
     )
     .unwrap();
     let (path, url) = crate::report::generate(&j, home, "example-login").unwrap();
@@ -355,11 +416,35 @@ fn export_includes_log_sections_and_redacts_diagnostics() {
     for section in ["HEAD", "FILTERED", "TAIL"] {
         assert_eq!(logs.matches(&format!("--- {section} ---")).count(), 1);
     }
-    for expected in ["startup only", "tail only", "kernel tail"] {
-        assert!(logs.contains(expected));
+    for expected in [
+        "startup only",
+        "virtual drive root=\"<GAME>/data\"",
+        "tail only root=<GAME>/data peer=<IP>:8080 mac=<MAC> iface=\"<IFACE>\"",
+        "gru 24 08:11:21 <HOST> kernel: [UFW AUDIT] IN=<IFACE> OUT= MAC=<MAC> SRC=<IP> DST=8.8.8.8",
+        "<HOST> kernel: r8169 0000:03:00.0 <IFACE>: Link is Down",
+        "<HOST> kernel: kernel tail path=<GAME>/driver.log",
+    ] {
+        assert!(logs.contains(expected), "missing {expected}");
     }
-    for omitted in ["old kernel line", "last.log", "PresentX spam", "vram spam"] {
-        assert!(!logs.contains(omitted));
+    for omitted in [
+        "old kernel line",
+        "last.log",
+        "PresentX spam",
+        "vram spam",
+        "test-machine",
+        "UFW BLOCK",
+        "blocked-iface",
+        "private-iface",
+        "wlan-private",
+        "10.4.3.2",
+        "192.168.12.3",
+        "172.31.5.6",
+        "01:23:45",
+        "aa-bb-cc",
+        j.game.to_str().unwrap(),
+        game.to_str().unwrap(),
+    ] {
+        assert!(!logs.contains(omitted), "found {omitted}");
     }
     assert_eq!(logs.matches("HOOK_BYTES_DIFFER").count(), 1);
     assert!(logs.len() <= 256 * 1024);
@@ -371,6 +456,7 @@ fn export_includes_log_sections_and_redacts_diagnostics() {
         "WARNING: unsupported PengVIn build",
         "version=0.3.1-nightly commit=abcd",
         "Game build: retail (1234)",
+        "Intimacy hooks placed: 12/13",
         "HOOK_BYTES_DIFFER live=90 expected=91 orig=92 path=<HOME> <HOME>",
     ] {
         assert!(report.contains(expected), "{report}");

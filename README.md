@@ -5,7 +5,7 @@
 > - Known conflicting mods include `VISE`, `ViceHook`, `Kerosene`, and `Villain Wear`.
 > - Bug reports are accepted only after reproducing the issue on a clean PengVIn 0.3.1 setup with all other mods disabled in **PengVIn Launcher → Mods**.
 
-> **Work In Progress (WIP):** Unofficial Linux/PengVIn port of [fxceless/VISF](https://github.com/fxceless/VISF) based on **v0.1.25-wip**. Supports **BOTH playable protagonists** (Jason & Lucia — including Jason ↔ Lucia mutual intimacy & Character-Swapped Mandy & Vicki), the **Native Jack of Hearts Strip Club Job** (clock-in, solid stage unlock, real brass pole snapping with 9 grounded pole moves, off-stage tipping patrons, and fade-to-black 2F VIP booth private dances + VISF happy endings), **Club & Street Flirting ("Rizz")** with native rejection odds, **Real Crib Furniture** across 15 safehouses (beds, couches, chairs, tables, and kitchen counters), **Public & Alley Walls** anywhere in Leonida, **Parked Car Sex & Open Pickup Truck Beds**, **Pester** (50 women for Jason, the same women plus 12 men for Lucia), **Fappages** (10 female escorts for Jason / 10 male escorts or reversed incall for Lucia), **Contacts & WhatUp!** (Mandy & Lucia for Jason / 6 story males for Lucia), **Strangers**, and **22 drop-in `.panim` animation packs with 162 positions**. More partners, story hooks, animation packs, and customization options will be added in future updates.
+> **Work In Progress (WIP):** Unofficial Linux/PengVIn port **v0.1.3-wip** of [fxceless/VISF](https://github.com/fxceless/VISF) based on **v0.1.25-wip**. Supports **BOTH playable protagonists** (Jason & Lucia — including Jason ↔ Lucia mutual intimacy & Character-Swapped Mandy & Vicki), the **Native Jack of Hearts Strip Club Job** (clock-in, solid stage unlock, real brass pole snapping with 9 grounded pole moves, off-stage tipping patrons, and fade-to-black 2F VIP booth private dances + VISF happy endings), **Club & Street Flirting ("Rizz")** with native rejection odds, **Real Crib Furniture** across 15 safehouses (beds, couches, chairs, tables, and kitchen counters), **Public & Alley Walls** anywhere in Leonida, **Parked Car Sex & Open Pickup Truck Beds**, **Pester** (50 women for Jason, the same women plus 12 men for Lucia), **Fappages** (10 female escorts for Jason / 10 male escorts or reversed incall for Lucia), **Contacts & WhatUp!** (Mandy & Lucia for Jason / 6 story males for Lucia), **Strangers**, and **25 drop-in `.panim` animation packs with 196 positions**. More partners, story hooks, animation packs, and customization options will be added in future updates.
 
 ## Important
 
@@ -18,10 +18,11 @@ VISF (VI Sex Framework) is a native paired-animation framework for an Xbox title
 ## Port Differences (vs. Windows VODKA / LARP)
 
 - **Configuration:** There is no VISF page inside the in-game pause menu. Configure the mod in **PengVIn Launcher → Mods** or via `config/visf-pengvin.toml` (synced automatically to `intimacy-keys.ini` on launch).
+- **Ambient NPC Propositions:** Defaults to **OFF** in `config/visf-pengvin.toml` (`intimacy.ambient_propositions`) and **PengVIn Launcher → Mods**. The ambient guard was verified in-game on **PengVIn 0.3.1**.
 - **Input & Mouse:** Fixed scroll wheel zoom, mouse button mapping (`LMB`/`RMB`/`MMB`/`Mouse4`/`Mouse5`), and `Shift`/`Ctrl`/`Alt` modifier mapping in `key_down_shim`.
 - **Haptics:** Direct USB DualSense haptics and adaptive triggers are not included (standard controller input via `ioPad` works).
 - **Strangers Portraits:** Uses `card_grab` instead of Windows Graphics Capture (WGC).
-- **Base Version:** The Linux port is based on upstream **v0.1.25-wip**. The Linux **v0.1.1-wip** release includes the **v0.1.26-wip** and **v0.1.27-wip** changes below.
+- **Base Version:** The Linux port is based on upstream **v0.1.25-wip**. Linux **v0.1.3-wip** incorporates upstream changes through **v0.1.31-wip**.
 
 ---
 
@@ -31,11 +32,16 @@ VISF supports all **13 GTA 6 languages**. English (`en`) is the default and fall
 
 Choose a language from the **Language** dropdown in `visf-installer` or under **PengVIn Launcher → Mods → Language / Język** after the first launch. Restart the game to apply changes made in the Launcher.
 
+## What's New in v0.1.3-wip
+
+- **25 packs and 196 positions**, including 18 new positions in `threesome_mff` and 16 across `foot_balance`, `foot_edge`, and `foot_tandem`.
+- **Lucia trio alignment** incorporates the upstream v0.1.28-wip updates.
+
 ## What's New in v0.1.1-wip
 
 ### Upstream v0.1.26-wip
 
-- **Seven new animation packs** bring the release to **22 packs and 162 positions**. The new packs are `foot_furniture` (1), `foot_pleasure` (3), `foot_worship` (3), `pair_ff` (2), `threesome_fff` (3), `threesome_mff` (5), and `threesome_mmf` (3).
+- This update introduced **seven animation packs** including `foot_furniture` (1), `foot_pleasure` (3), `foot_worship` (3), `pair_ff` (2), `threesome_fff` (3), `threesome_mff` (5), and `threesome_mmf` (3).
 - **Vocal Intensity** is available in the PengVIn Launcher or as `intimacy.vocal_intensity` in `config/visf-pengvin.toml`. Choice indices `0`, `1` (default), and `2` sync to `soft`, `normal`, and `wild` in `intimacy-keys.ini`.
 - **Multiple guests and Trio** are available through **Spend Time**, **Quick Start**, or **Use Bed** when two compatible invited guests are nearby and on foot. **Pair** starts with one guest, **Trio** includes both, and **Cancel** closes the menu. Trio uses `threesome_mff` for Jason with two women, `threesome_mmf` for Lucia with two men, or `threesome_fff` for Lucia with two women. Lucia can also use `pair_ff` with an invited female companion. Stage and pack changes stay within the selected cast.
 
@@ -103,9 +109,9 @@ Choose a language from the **Language** dropdown in `visf-installer` or under **
 - **Whole-Scene Positioning & Clean HUD:** Move, lift, and rotate both actors together cleanly out of furniture/walls on controller (`RB` + sticks/D-Pad) or keyboard (`Numpad`), automatic WorldProbe floor/wall boundary clearance & lying-stage floor lift, stabilized SMH/SecMo hair physics, plus a **Scene Status Notifications** toggle in config for a clean HUD.
 - **Atomic outfit stripping & restoration** — strips actors cleanly for scenes and restores every worn piece atomically on exit.
 
-### 22 Included Drop-In `.panim` Animation Packs (162 Positions)
+### 25 Included Drop-In `.panim` Animation Packs (196 Positions)
 
-The release archives contain these 15 base packs in `packs/` alongside the seven additions listed above.
+The `packs/` directory contains:
 
 - `sfm_pov_pack` — 7 dedicated First-Person SFM POV positions (Doggy POV, Kneeling Blowjob POV, Mating Press POV, Cowgirl Ride POV, Reverse Cowgirl POV, Prone Bone POV, Standing Rear POV) with automatic scoped SFM POV camera & upper-body/chest-hair hiding
 - `lucia_pleasure_bed` — 14 female-pleasure bed positions (Kiss & Breast Caress, Clit/Nipple Foreplay, Fingering, Cunnilingus, Facesitting, Cowgirl, Missionary, Spooning, Carry)
@@ -122,6 +128,8 @@ The release archives contain these 15 base packs in `packs/` alongside the seven
 - `public_wall` — 12 public/alley wall & car side positions (Wall Kneeling Oral, Deepthroat, From Behind, Bent Over, Pinned & Lifted, Carrying Leg Up, Standing Leg Up, Kneeling Behind, Face-to-Face, Pressed From Behind, Seduction)
 - `car_front` — 8 seated front-seat cabin positions (Kneeling Oral, Leaning Oral, Handjob & Lick, Seated Ride, Lap Ride, Cowgirl, Lean Back Ride, Reverse CG)
 - `car_rear` — 8 seated backseat bench positions (Oral, Kneeling Oral, Cowgirl, Low Lap Ride, Lean Back Ride, Sitting Close, Sideways, Bench Ride)
+- `foot_balance` (14), `foot_edge` (1), `foot_furniture` (1), `foot_pleasure` (3), `foot_tandem` (1), and `foot_worship` (3)
+- `pair_ff` (2), `threesome_fff` (3), `threesome_mff` (23), and `threesome_mmf` (3)
 
 ### Real Crib Furniture, Public Walls & Parked Car Sex (All Following Companions)
 - **Crib Furniture:** Walk up to real beds, couches, chairs, tables, or kitchen counters inside safehouses with any following companion (Mandy, Fappages escorts, or Pester dates) to get native `Use Bed / Couch / Chair / Table / Counter with <Name>` prompts (`[Y / E]`), validated via `CObjectPool` + `CBuildingPool` + `WorldProbe`.
@@ -162,7 +170,7 @@ The release archives contain these 15 base packs in `packs/` alongside the seven
 
 1. Download `visf-pengvin.tar.gz` from [GitHub Releases](https://github.com/vltg-g/VISF-PengVIn/releases) and extract it. Keep `visf-installer` next to the extracted `visf-pengvin/` folder.
 2. Close the game, run `./visf-installer`, and choose your language. From v0.1.2-wip, **Mod folder → Browse...** accepts either the mods directory or its `visf-pengvin/` subfolder. The installer uses `title.mods` from PengVIn’s `config.toml` when set, otherwise `~/.local/share/PengVIn/mods/`.
-3. Click **Install / Update** to install the mod and all 22 packs. From v0.1.2-wip both patches are off by default. To apply either one, confirm the game folder and select the patch before installing. Each patch changes a game `.ttpf` file and saves the original alongside it with the `.bbc-orig` suffix.
+3. Click **Install / Update** to install the mod and all 25 packs (196 positions). From v0.1.2-wip both patches are off by default. To apply either one, confirm the game folder and select the patch before installing. Each patch changes a game `.ttpf` file and saves the original alongside it with the `.bbc-orig` suffix.
 4. Open **PengVIn Launcher → Mods** and enable **VISF Intimacy**.
 
 ### Manual
@@ -186,7 +194,7 @@ The release archives contain these 15 base packs in `packs/` alongside the seven
 2. Paste `https://github.com/vltg-g/VISF-PengVIn` and click **+ Add**.
 3. Click **Done**, select **VISF Intimacy**, and install it. Enable the mod before starting the game.
 
-Starting with v0.1.2-wip, the Launcher copies `packs/` directly from the source checkout. If an older source install reports `animation not found`, refresh the source and update the mod. Check for 22 `pack.json` files and 162 `.panim` files under `visf-pengvin/packs/`. The Launcher leaves game archives untouched.
+Starting with v0.1.2-wip, the Launcher copies `packs/` directly from the source checkout. If an older source install reports `animation not found`, refresh the source and update the mod. Check for 25 `pack.json` files and 196 `.panim` files under `visf-pengvin/packs/`. The Launcher leaves game archives untouched.
 
 ### Bug Reports
 

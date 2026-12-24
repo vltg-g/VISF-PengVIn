@@ -7,6 +7,7 @@ use std::{
     env,
     fs::{self, File},
     io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write},
+    net::Ipv4Addr,
     path::{Path, PathBuf},
     process::Command,
     time::{SystemTime, UNIX_EPOCH},
@@ -55,6 +56,125 @@ fn redact(text: &str, home: &Path, user: &str) -> String {
         out = masked;
     }
     out
+}
+
+fn redact_game_path(text: &str, path: &Path, home: &Path) -> String {
+    if !path.is_absolute() || path.parent().is_none() || path == home {
+        return text.to_owned();
+    }
+    let path = path.to_string_lossy();
+    let path = path.trim_end_matches('/');
+    let mut redacted = String::new();
+    let mut start = 0;
+    for (index, _) in text.match_indices(path) {
+        let end = index + path.len();
+        if text[end..].is_empty()
+            || text[end..].starts_with(|c: char| c.is_whitespace() || "/\"':,;)]}>".contains(c))
+        {
+            redacted.push_str(&text[start..index]);
+            redacted.push_str("<GAME>");
+            start = end;
+        }
+    }
+    redacted.push_str(&text[start..]);
+    redacted
+}
+
+fn redact_tokens(
+    text: &str,
+    separator: impl Fn(char) -> bool + Copy,
+    replace: impl Fn(&str) -> Option<String>,
+) -> String {
+    let mut redacted = String::with_capacity(text.len());
+    for part in text.split_inclusive(separator) {
+        let token = part.trim_end_matches(separator);
+        if let Some(replacement) = replace(token) {
+            redacted.push_str(&replacement);
+            redacted.push_str(&part[token.len()..]);
+        } else {
+            redacted.push_str(part);
+        }
+    }
+    redacted
+}
+
+fn redact_network(line: &str) -> String {
+    let line = redact_tokens(
+        line,
+        |c| !c.is_ascii_hexdigit() && c != ':' && c != '-',
+        |token| {
+            let delimiter = if token.contains(':') { ':' } else { '-' };
+            let mut bytes = token.split(delimiter);
+            let count = bytes.clone().count();
+            // Netfilter can write the entire 14-byte Ethernet header in MAC=.
+            (matches!(count, 6 | 14)
+                && bytes.all(|byte| byte.len() == 2 && byte.bytes().all(|b| b.is_ascii_hexdigit())))
+            .then(|| "<MAC>".into())
+        },
+    );
+    let line = redact_tokens(
+        &line,
+        |c| !c.is_ascii_digit() && c != '.',
+        |token| {
+            let ip = token.trim_matches('.');
+            ip.parse::<Ipv4Addr>().ok().filter(Ipv4Addr::is_private)?;
+            let prefix = token.len() - token.trim_start_matches('.').len();
+            Some(format!(
+                "{}<IP>{}",
+                &token[..prefix],
+                &token[prefix + ip.len()..]
+            ))
+        },
+    );
+    redact_tokens(&line, char::is_whitespace, |token| {
+        let (key, value) = token.split_once('=')?;
+        let unquoted = value.trim_start_matches(['"', '\'']);
+        let start = value.len() - unquoted.len();
+        let iface = unquoted.trim_end_matches(['"', '\'', ',', ';', ')', ']', '}']);
+        (!iface.is_empty()
+            && matches!(
+                key,
+                "IN" | "OUT" | "PHYSIN" | "PHYSOUT" | "IFACE" | "iface" | "interface"
+            ))
+        .then(|| {
+            format!(
+                "{key}={}<IFACE>{}",
+                &value[..start],
+                &value[start + iface.len()..]
+            )
+        })
+    })
+}
+
+fn redact_kernel(line: &str) -> String {
+    let Some((prefix, message)) = line.split_once(" kernel:") else {
+        return line.to_owned();
+    };
+    let prefix = prefix.trim_end();
+    let host = prefix.split_whitespace().next_back().unwrap_or_default();
+    let prefix = &prefix[..prefix.len() - host.len()];
+    let mut line = if !host.is_empty() && !host.contains([':', ']']) {
+        format!("{prefix}<HOST> kernel:")
+    } else {
+        format!("{prefix}{host} kernel:")
+    };
+    // Link and rename messages can carry the interface outside netfilter's key=value fields.
+    if let Some((device, event)) = message.rsplit_once(": ")
+        && (event.to_ascii_lowercase().starts_with("link ") || event.starts_with("renamed from "))
+        && let Some(iface) = device.split_whitespace().next_back()
+    {
+        line.push_str(&device[..device.len() - iface.len()]);
+        line.push_str("<IFACE>: ");
+        if let Some(old) = event.strip_prefix("renamed from ") {
+            line.push_str("renamed from <IFACE>");
+            line.push_str(old.find(char::is_whitespace).map_or("", |i| &old[i..]));
+        } else {
+            line.push_str(event);
+        }
+    } else {
+        line.push_str(message);
+    }
+    line
 }
 
 fn manifest(path: &Path) -> Option<DocumentMut> {
@@ -159,10 +279,18 @@ fn patches(game: &Path) -> (String, String) {
 
 fn tail(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
     let mut file = File::open(path)?;
-    let start = file.metadata()?.len().saturating_sub(limit);
+    // Read one extra byte so the excerpt can start on a full line.
+    let start = file.metadata()?.len().saturating_sub(limit + 1);
     file.seek(SeekFrom::Start(start))?;
     let mut bytes = vec![];
-    file.take(limit).read_to_end(&mut bytes)?;
+    file.take(limit + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > limit {
+        let start = bytes
+            .iter()
+            .position(|&b| b == b'\n')
+            .map_or(bytes.len(), |i| i + 1);
+        bytes.drain(..start);
+    }
     Ok(bytes)
 }
 
@@ -201,6 +329,25 @@ fn log_value<'a>(line: &'a str, key: &str) -> Option<&'a str> {
         .filter(|value| !value.is_empty())
 }
 
+fn hook_count(line: &str) -> Option<(u32, u32)> {
+    let count = if let Some((_, rest)) = line.split_once("intimacy hooks placed:") {
+        rest.split_whitespace().next()?
+    } else {
+        let (prefix, _) = line.split_once(" hooks placed")?;
+        let count = prefix.split_whitespace().next_back()?;
+        let context = prefix.strip_suffix(count)?;
+        if !context
+            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .any(|word| word == "intimacy")
+        {
+            return None;
+        }
+        count
+    };
+    let (placed, total) = count.split_once('/')?;
+    Some((placed.parse().ok()?, total.parse().ok()?))
+}
+
 impl LogDetails {
     fn observe(&mut self, line: &str, lower: &str) {
         let commit = log_value(line, "commit=");
@@ -225,14 +372,8 @@ impl LogDetails {
                 .filter(|build| !build.is_empty())
                 .map(str::to_owned);
         }
-        if let Some((placed, total)) = lower
-            .split_once("intimacy: ")
-            .and_then(|(_, message)| message.split_once(" hooks placed"))
-            .and_then(|(count, _)| count.split_whitespace().last())
-            .and_then(|count| count.split_once('/'))
-            .and_then(|(placed, total)| Some((placed.parse().ok()?, total.parse().ok()?)))
-        {
-            self.hooks = Some((placed, total));
+        if let Some(count) = hook_count(lower) {
+            self.hooks = Some(count);
         }
     }
 }
@@ -290,25 +431,18 @@ fn scan_log(
     path: &Path,
     limit: usize,
     failures: &mut BTreeSet<String>,
+    clean: &impl Fn(&str) -> String,
 ) -> io::Result<(String, LogDetails)> {
     const SECTIONS: [&str; 3] = ["--- HEAD ---\n", "--- FILTERED ---\n", "--- TAIL ---\n"];
-    let budget = limit.saturating_sub(SECTIONS.iter().map(|section| section.len()).sum());
+    let headings_len = SECTIONS.iter().map(|section| section.len()).sum();
+    let budget = limit.saturating_sub(headings_len);
     let tail_limit = budget / 3;
-    // Read one extra byte to tell whether the excerpt starts on a line boundary.
-    let bytes = tail(path, tail_limit as u64 + 1)?;
-    let bytes = if bytes.len() > tail_limit {
-        bytes
-            .splitn(2, |&byte| byte == b'\n')
-            .nth(1)
-            .unwrap_or_default()
-    } else {
-        &bytes
-    };
-    let tail = String::from_utf8_lossy(bytes);
+    let bytes = tail(path, tail_limit as u64)?;
+    let tail = String::from_utf8_lossy(&bytes);
     let tail_lines: Vec<_> = tail.lines().rev().take(LOG_LINES).collect();
     let mut tail_text = String::new();
     for line in tail_lines.into_iter().rev() {
-        append_line(&mut tail_text, line, tail_limit);
+        append_line(&mut tail_text, &redact_network(&clean(line)), tail_limit);
     }
 
     let mut details = LogDetails::default();
@@ -323,15 +457,15 @@ fn scan_log(
         let in_head = index < LOG_LINES;
         let matches = LOG_TERMS.iter().any(|term| lower.contains(term));
         let spam = lower.contains("stream_pager::vram") || lower.contains("presentx");
-        if in_head {
-            append_line(&mut head, &line, budget / 2);
-        }
-        if matches
-            && !spam
-            && !seen.contains(line.as_ref())
-            && append_line(&mut filtered, &line, filter_limit)
-        {
-            seen.insert(line.to_string());
+        let in_filtered = matches && !spam && !seen.contains(line.as_ref());
+        if in_head || in_filtered {
+            let redacted = redact_network(&clean(&line));
+            if in_head {
+                append_line(&mut head, &redacted, budget / 2);
+            }
+            if in_filtered && append_line(&mut filtered, &redacted, filter_limit) {
+                seen.insert(line.to_string());
+            }
         }
         if in_head || (matches && !spam) || lower.contains("game_build=") {
             details.observe(&line, &lower);
@@ -341,6 +475,9 @@ fn scan_log(
         }
     }
 
+    if limit < headings_len {
+        return Ok((String::new(), details));
+    }
     let mut text = String::from(SECTIONS[0]);
     text.push_str(&head);
     text.push_str(SECTIONS[1]);
@@ -356,7 +493,11 @@ fn scan_log(
     Ok((text, details))
 }
 
-fn logs(home: &Path, xdg_state: Option<PathBuf>) -> (String, LogDetails, BTreeSet<String>) {
+fn logs(
+    home: &Path,
+    xdg_state: Option<PathBuf>,
+    clean: &impl Fn(&str) -> String,
+) -> (String, LogDetails, BTreeSet<String>) {
     let files = log_paths(home, xdg_state);
     let mut output = String::new();
     let mut build = None;
@@ -368,19 +509,25 @@ fn logs(home: &Path, xdg_state: Option<PathBuf>) -> (String, LogDetails, BTreeSe
     for (path, kernel) in files {
         let limit = (LOG_LIMIT - output.len()) * weight(kernel) / total_weight;
         total_weight -= weight(kernel);
-        let header = format!("--- {} ---\n", path.display());
+        let header = clean(&format!("--- {} ---\n", path.display()));
         let Some(limit) = limit.checked_sub(header.len() + 1) else {
             continue;
         };
         let excerpt = if kernel {
-            let Ok(bytes) = tail(&path, limit.min(KERNEL_LIMIT) as u64) else {
+            let kernel_limit = limit.min(KERNEL_LIMIT);
+            let Ok(bytes) = tail(&path, kernel_limit as u64) else {
                 continue;
             };
-            let text = String::from_utf8_lossy(&bytes);
-            let end = text.floor_char_boundary(text.len().min(limit.min(KERNEL_LIMIT)));
-            text[..end].to_owned()
+            let mut excerpt = String::new();
+            for line in String::from_utf8_lossy(&bytes).lines() {
+                if !line.contains("UFW BLOCK") {
+                    let redacted = redact_network(&clean(&redact_kernel(line)));
+                    append_line(&mut excerpt, &redacted, kernel_limit);
+                }
+            }
+            excerpt
         } else {
-            let Ok((text, details)) = scan_log(&path, limit, &mut failures) else {
+            let Ok((text, details)) = scan_log(&path, limit, &mut failures, clean) else {
                 continue;
             };
             hooks = hooks.or(details.hooks);
@@ -409,6 +556,28 @@ fn issue_url(summary: &str) -> String {
     )
 }
 
+fn xdg_download_dir(home: &Path) -> Option<PathBuf> {
+    let config = fs::read_to_string(home.join(".config/user-dirs.dirs")).ok()?;
+    let value = config.lines().find_map(|line| {
+        let (key, value) = line.split_once('=')?;
+        (key.trim() == "XDG_DOWNLOAD_DIR").then(|| value.trim())
+    })?;
+    let value = value.strip_prefix('"')?.strip_suffix('"')?;
+    let relative = value.strip_prefix("$HOME/");
+    let mut chars = relative.unwrap_or(value).chars();
+    let mut path = String::new();
+    while let Some(c) = chars.next() {
+        path.push(if c == '\\' { chars.next()? } else { c });
+    }
+    let path = if relative.is_some() {
+        home.join(path.trim_start_matches('/'))
+    } else {
+        PathBuf::from(path)
+    };
+    // XDG uses $HOME/ to mark a disabled directory.
+    (path.is_absolute() && path != home).then_some(path)
+}
+
 pub(crate) fn generate(job: &Job, home: &Path, user: &str) -> Result<(PathBuf, String)> {
     let target = job.target();
     let doc = manifest(&target.join("mod.toml"));
@@ -418,12 +587,24 @@ pub(crate) fn generate(job: &Job, home: &Path, user: &str) -> Result<(PathBuf, S
     let (list, others, conflicts) = mods(&job.mods_root);
     let (patch, details) = patches(&job.game);
     let xdg_state = env::var_os("XDG_STATE_HOME").map(PathBuf::from);
-    let (logs, log_details, failures) = logs(home, xdg_state);
+    let resolved_game = job
+        .game
+        .canonicalize()
+        .ok()
+        .filter(|path| path != &job.game);
+    let clean = |s: &str| {
+        let text = redact_game_path(s, &job.game, home);
+        let text = match &resolved_game {
+            Some(path) => redact_game_path(&text, path, home),
+            None => text,
+        };
+        redact(&text, home, user)
+    };
+    let (logs, log_details, failures) = logs(home, xdg_state, &clean);
     let hooks = log_details.hooks.map_or_else(
-        || "unknown".into(),
+        || "unavailable (no count in logs)".into(),
         |(placed, total)| format!("{placed}/{total}"),
     );
-    let clean = |s: &str| redact(s, home, user);
     let short: String = clean(version)
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || ".-+_".contains(*c))
@@ -437,8 +618,8 @@ pub(crate) fn generate(job: &Job, home: &Path, user: &str) -> Result<(PathBuf, S
     } else {
         ""
     };
-    let conflict_warning = if conflicts.is_empty() {
-        String::new()
+    let conflict_status = if conflicts.is_empty() {
+        "Known conflicts enabled: none\n".to_owned()
     } else {
         format!("CONFLICTING MODS ENABLED: {}\n", conflicts.join(", "))
     };
@@ -454,11 +635,15 @@ pub(crate) fn generate(job: &Job, home: &Path, user: &str) -> Result<(PathBuf, S
     };
     let commit = log_details.commit.as_deref().unwrap_or("unknown");
     let game_build = log_details.game_build.as_deref().unwrap_or("unknown");
-    let failures = failures.into_iter().collect::<Vec<_>>().join("\n");
+    let failures = failures
+        .iter()
+        .map(|line| redact_network(&clean(line)))
+        .collect::<Vec<_>>()
+        .join("\n");
     let kernel =
         fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_else(|_| "unknown".into());
     let report = format!(
-        "{conflict_warning}{warning}{summary}\nInstaller {} | OS {} {} | kernel {}\n\n\
+        "{conflict_status}{warning}{summary}\nInstaller {} | OS {} {} | kernel {}\n\n\
         {LIB}: {lib}\nmod.toml: present={}, version={version}\npacks/: {packs} directories, {panims} .panim files\n\
         {details}\n\nPengVIn & Hooks\n{unsupported}PengVIn version={pengvin_version} commit={commit}\nGame build: {game_build}\nIntimacy hooks placed: {hooks}\n{failures}\n\nMods (directory | version | status)\n{list}\n",
         env!("CARGO_PKG_VERSION"),
@@ -468,9 +653,11 @@ pub(crate) fn generate(job: &Job, home: &Path, user: &str) -> Result<(PathBuf, S
         target.join("mod.toml").is_file()
     );
 
-    let downloads = home.join("Downloads");
-    let mut tmp = tempfile::NamedTempFile::new_in(&downloads)
-        .or_else(|_| tempfile::NamedTempFile::new_in(home))?;
+    let mut tmp = xdg_download_dir(home)
+        .into_iter()
+        .chain([home.join("Downloads"), home.join("Pobrane")])
+        .find_map(|dir| tempfile::NamedTempFile::new_in(dir).ok())
+        .map_or_else(|| tempfile::NamedTempFile::new_in(home), Ok)?;
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
     let path = tmp
         .path()
@@ -478,10 +665,10 @@ pub(crate) fn generate(job: &Job, home: &Path, user: &str) -> Result<(PathBuf, S
     let mut zip = ZipWriter::new(tmp.as_file_mut());
     let mut add = |name: &str, text: &str| -> Result<()> {
         zip.start_file(name, SimpleFileOptions::default())?;
-        zip.write_all(clean(text).as_bytes())?;
+        zip.write_all(text.as_bytes())?;
         Ok(())
     };
-    add("report.txt", &report)?;
+    add("report.txt", &clean(&report))?;
     for (name, root) in [
         (CFG, target),
         (
@@ -493,7 +680,7 @@ pub(crate) fn generate(job: &Job, home: &Path, user: &str) -> Result<(PathBuf, S
         if path.symlink_metadata().is_ok_and(|m| m.is_file()) {
             add(
                 name,
-                &fs::read_to_string(&path).with_context(|| path.display().to_string())?,
+                &clean(&fs::read_to_string(&path).with_context(|| path.display().to_string())?),
             )?;
         }
     }

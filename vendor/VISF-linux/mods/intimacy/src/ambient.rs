@@ -7,10 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 mod guard;
 
-// PE signatures alone cannot confirm mission transitions or script ownership.
-// Keep automatic offers inert until both have been observed under PengVIn 0.3.1.
-// rva::is_on_mission() is a probe stub and must never authorize an offer.
-const MISSION_STATE_VERIFIED: bool = false;
+use guard::MISSION_STATE_VERIFIED;
 
 static HOOKS_READY: AtomicBool = AtomicBool::new(false);
 
@@ -261,17 +258,16 @@ mod tests {
     }
 
     #[test]
-    fn automatic_offers_require_explicit_opt_in() {
+    fn automatic_offers_require_explicit_opt_in_and_ready_hooks() {
         assert!(!enabled());
         assert!(!allowed());
         set_enabled(true);
-        set_hooks_ready(true);
         assert!(enabled());
-        assert!(
-            !can_scan(),
-            "unverified mission state must block even an explicit opt-in"
-        );
+        assert!(!can_scan());
+        set_hooks_ready(true);
+        assert!(can_scan());
         set_enabled(false);
+        assert!(!can_scan());
         set_hooks_ready(false);
     }
 
