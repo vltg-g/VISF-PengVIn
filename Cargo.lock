@@ -68,7 +68,7 @@ dependencies = [
 
 [[package]]
 name = "pengvin-mod"
-version = "0.3.1"
+version = "0.3.2"
 
 [[package]]
 name = "pin-project-lite"
@@ -209,7 +209,7 @@ dependencies = [
 
 [[package]]
 name = "visf-pengvin"
-version = "0.1.3-wip"
+version = "0.1.4-wip"
 dependencies = [
  "bbc-mods",
  "intimacy",

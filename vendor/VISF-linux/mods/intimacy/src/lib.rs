@@ -950,7 +950,7 @@ fn start_scene(
         native_ui::dismiss_kitchen_choice_modal();
         undress::request_toast(
             tr().scene_intimacy,
-            "Could not start scene: skeleton hooks missing. Use PengVIn 0.3.1 (stable) and \
+            "Could not start scene: skeleton hooks missing. Use PengVIn 0.3.2 (stable) and \
              disable conflicting mods (VISE, ViceHook, Kerosene, Villain Wear).",
             6.0,
         );

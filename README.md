@@ -4,7 +4,7 @@
 
 > [!IMPORTANT]
 > 
-> **Target Runtime & Compatibility Warning:** This port targets **PengVIn** `0.3.1` **(stable)**. Unstable nightly builds are not supported (they can cause frozen/stacked characters without animation). Running VISF alongside other mods may cause bugs or hook conflicts — if you hit `HOOK_BYTES_DIFFER` on `crSkeleton::PoseAndUpdateFused` or unexpected behavior, disable other mods (`VISE`, `ViceHook`, `Kerosene`, `Villain Wear`) in **PengVIn Launcher → Mods** and test VISF standalone.
+> **Target Runtime & Compatibility Warning:** This port targets **PengVIn** `0.3.2` **(stable)**. Unstable nightly builds are not supported (they can cause frozen/stacked characters without animation). Running VISF alongside other mods may cause bugs or hook conflicts — if you hit `HOOK_BYTES_DIFFER` on `crSkeleton::PoseAndUpdateFused` or unexpected behavior, disable other mods (`VISE`, `ViceHook`, `Kerosene`, `Villain Wear`) in **PengVIn Launcher → Mods** and test VISF standalone.
 >
 > **No Support for Third-Party Mods or Upstream Issues:** Do not open Linux/PengVIn issues in the upstream repository. We also do not provide support or compatibility for other mods or external frameworks/loaders.
 
@@ -25,7 +25,7 @@ Choose a language from the **Language** dropdown in `visf-installer` or under **
   - During a compatible scene, use **Next Pack** (`\` or `LB + X`) to reach the pack, then hold `LB` and press `D-pad Right` / `D-pad Left` (or `]` / `[`) to move between positions.
 - **18 new MFF trio positions:** Jason now has **23** positions with two female guests in one looping list starting from *Reverse Seat* (`LB + D-pad Right / Left` or `]` / `[`).
 - **Ambient NPC Propositions:** Lucia can receive offers from men on foot in clubs or on the street (negotiate a rate or wave them off — no car or dancing required). Jason can be approached by women in clubs (both opening lines get a +15 percentage point bonus when she initiates; follow-ups use the normal interest system). Mission and script-owned NPCs are skipped using short movement commands that expire cleanly when declined, cancelled, or disabled.
-  - **Defaults to OFF.** Enable `intimacy.ambient_propositions` in **PengVIn Launcher → Mods** or `config/visf-pengvin.toml`. Mission guards are verified on **PengVIn `0.3.1` (stable)**.
+  - **Defaults to OFF.** Enable `intimacy.ambient_propositions` in **PengVIn Launcher → Mods** or `config/visf-pengvin.toml`. Mission guards are verified on **PengVIn `0.3.2` (stable)**.
 - **Lucia Trio Alignment:** With two male guests, Lucia adjusts her reach to each guest in *Kneeling Together*, *Kneeling Turn*, and *Low Squat* (following the guest when sides swap). With two female guests, *Entwined*, *Three Together*, and *Close Embrace* have revised hand placement, head spacing, and floor contact. Thanks to `mxft` for `#124`.
 - **Phone message ordering (`Fappages`, `Pester`, `Mandy`):** Reversed insertion order across all chat states so the selectable reply / newest message sits at the bottom and history flows upward.
 - **Phone exit routing (`Fappages`, `Pester`):** Pressing `Escape` now returns cleanly to the phone app launcher instead of closing the phone or leaving an empty Messages screen. Contacts and WhatUp! keep their existing behavior.
@@ -168,11 +168,11 @@ Check for **25 `pack.json` files** and **196 `.panim` files** under `visf-pengvi
 
 ## Bug Reports
 
-Click **Export Bug Report** in `visf-installer` to save a ZIP with anonymized diagnostics and logs (automatically saved to your Downloads folder) and open the GitHub bug report template. Please include your PengVIn version (confirm reproduction on clean **`0.3.1` stable**) and review the ZIP before attaching it to your issue.
+Click **Export Bug Report** in `visf-installer` to save a ZIP with anonymized diagnostics and logs (automatically saved to your Downloads folder) and open the GitHub bug report template. Please include your PengVIn version (confirm reproduction on clean **`0.3.2` stable**) and review the ZIP before attaching it to your issue.
 
 ## Building from Source
 
-Requires Rust and Cargo. Both `pengvin-mod` (PengVIn `0.3.1`) and the upstream `VISF-linux` crates are vendored inside `vendor/`, so no external checkout is required.
+Requires Rust and Cargo. Both `pengvin-mod` (PengVIn `0.3.2`) and the upstream `VISF-linux` crates are vendored inside `vendor/`, so no external checkout is required.
 
 ```bash
 cargo build --release --locked

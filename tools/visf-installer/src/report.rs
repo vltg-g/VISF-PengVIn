@@ -627,7 +627,7 @@ pub(crate) fn generate(job: &Job, home: &Path, user: &str) -> Result<(PathBuf, S
     let unsupported = if log_details
         .version
         .as_deref()
-        .is_some_and(|version| version != "0.3.1")
+        .is_some_and(|version| version != "0.3.2")
     {
         "WARNING: unsupported PengVIn build\n"
     } else {

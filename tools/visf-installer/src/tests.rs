@@ -387,7 +387,7 @@ fn export_includes_log_sections_and_redacts_diagnostics() {
     fs::write(
         &game_log,
         format!(
-            "PengVIn version=0.3.1-nightly commit=abcd\nbuild          retail (1234)\nstartup only\nvirtual drive root=\"{}/data\"\n{}\n{mismatch}\n{mismatch}\nWARN stream_pager::vram spam\nERROR PresentX spam\n2026-12-24T07:10:24Z INFO pengvin_runtime::mods: [intimacy] 12/13 hooks placed + pad=true mod_id=\"visf-pengvin\"\nINFO another mod: 5/5 hooks placed\n{}\ntail only root={}/data peer=172.31.5.6:8080 mac=aa-bb-cc-dd-ee-ff iface=\"wlan-private\"\n",
+            "PengVIn version=0.3.2-nightly commit=abcd\nbuild          retail (1234)\nstartup only\nvirtual drive root=\"{}/data\"\n{}\n{mismatch}\n{mismatch}\nWARN stream_pager::vram spam\nERROR PresentX spam\n2026-12-24T07:10:24Z INFO pengvin_runtime::mods: [intimacy] 12/13 hooks placed + pad=true mod_id=\"visf-pengvin\"\nINFO another mod: 5/5 hooks placed\n{}\ntail only root={}/data peer=172.31.5.6:8080 mac=aa-bb-cc-dd-ee-ff iface=\"wlan-private\"\n",
             j.game.display(),
             "quiet line\n".repeat(16_000),
             "quiet line\n".repeat(16_000),
@@ -454,7 +454,7 @@ fn export_includes_log_sections_and_redacts_diagnostics() {
     for expected in [
         "PengVIn & Hooks",
         "WARNING: unsupported PengVIn build",
-        "version=0.3.1-nightly commit=abcd",
+        "version=0.3.2-nightly commit=abcd",
         "Game build: retail (1234)",
         "Intimacy hooks placed: 12/13",
         "HOOK_BYTES_DIFFER live=90 expected=91 orig=92 path=<HOME> <HOME>",
