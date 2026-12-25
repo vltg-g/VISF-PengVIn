@@ -175,7 +175,7 @@ mod tests {
     #[test]
     fn available_pl_and_cjk_glyphs_produce_coverage_and_reuse_masks() {
         let mut fonts = Fonts::load(Language::Polish, |_, msg| eprintln!("{msg}"));
-        let layout = layout(1920., 1080.);
+        let layout = layout(1920., 1080., 0);
         let mut pixels = vec![0; (layout.panel.w * layout.panel.h * 4.) as usize];
         for text in [
             "ĄĆĘŁŃÓŚŹŻąćęłńóśźż",

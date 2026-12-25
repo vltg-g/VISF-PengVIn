@@ -1,7 +1,9 @@
 //! Painting is split at row boundaries so a hover never needs to repaint the list.
+use std::borrow::Cow;
+
 use super::{
-    CENTER, FOOTER, HEADER, HEIGHT, Language, Menu, Part, Rect, Row, VISIBLE, View, WIDTH,
-    canvas::Frame,
+    BOTTOM_BAND, CENTER, FIRST_ROW, HEADER_BAND, HELP_BAND, LIST_HEIGHT, Language, Menu, Part,
+    Rect, Row, VISIBLE, View, WARNING_BAND, WARNING_LINE, WIDTH, Warnings,
     raster::{Align::*, Color, Panel},
     split_line,
 };
@@ -15,8 +17,6 @@ const EDGE: Color = [57, 78, 96, 255];
 const BUTTON: Color = [35, 51, 68, 255];
 const PANEL: Color = [15, 23, 34, 255];
 const INSET: Color = [20, 32, 46, 255];
-const POSE_WARNING: &str =
-    "PoseAndUpdateFused (+0x4da5740): HOOK_BYTES_DIFFER (2). Disable Kerosene and restart.";
 
 impl Row {
     fn value_label(&self, value: i64) -> Option<&str> {
@@ -33,12 +33,12 @@ impl Row {
 impl Panel<'_> {
     fn frame_edges(&mut self) {
         for x in [0., WIDTH - 1.] {
-            self.fill(Rect::new(x, 0., 1., HEIGHT), EDGE, 0.);
+            self.fill(Rect::new(x, 0., 1., self.layout.logical_height), EDGE, 0.);
         }
     }
 
     pub fn header(&mut self, menu: &Menu, view: &View, hover: Option<usize>, binding: &str) {
-        self.band(0, PANEL);
+        self.band(HEADER_BAND, PANEL);
         // Subtle slate-to-teal gradient and three diagonal facets.
         for y in 0..64 {
             let t = y as u8 / 4;
@@ -116,22 +116,19 @@ impl Panel<'_> {
         value: i64,
         binding: super::KeyChord,
     ) {
-        self.band(slot + 1, PANEL);
+        self.band(FIRST_ROW + slot, PANEL);
         self.frame_edges();
         let r = &self.layout.rows[slot];
         let Some((row, hover)) = row else { return };
         let y = r.bounds.center().1;
         if view.count > VISIBLE {
-            let unit = (FOOTER - HEADER) / view.count as f32;
-            self.fill(
-                Rect::new(WIDTH - 14., HEADER, 4., FOOTER - HEADER),
-                EDGE,
-                2.,
-            );
+            let list_y = self.layout.rows[0].bounds.y;
+            let unit = LIST_HEIGHT / view.count as f32;
+            self.fill(Rect::new(WIDTH - 14., list_y, 4., LIST_HEIGHT), EDGE, 2.);
             self.fill(
                 Rect::new(
                     WIDTH - 14.,
-                    HEADER + unit * view.first as f32,
+                    list_y + unit * view.first as f32,
                     4.,
                     unit * VISIBLE as f32,
                 ),
@@ -234,9 +231,40 @@ impl Panel<'_> {
         }
     }
 
-    pub fn footer(&mut self, view: &View, help: Option<(&Row, i64)>, frame: &Frame) {
-        self.band(VISIBLE + 1, INSET);
-        self.fill(Rect::new(0., FOOTER, WIDTH, 1.), EDGE, 0.);
+    pub fn warnings(&mut self, warnings: &Warnings) {
+        let strip = self.layout.warning;
+        if strip.h == 0. {
+            return;
+        }
+        self.band(WARNING_BAND, [46, 37, 29, 255]);
+        self.fill(Rect::new(16., strip.y + 5., 3., strip.h - 10.), WARNING, 1.);
+        for (i, text) in warnings.lines().enumerate() {
+            self.text(
+                Rect::new(
+                    36.,
+                    strip.y + i as f32 * WARNING_LINE,
+                    WIDTH - 72.,
+                    WARNING_LINE,
+                ),
+                text,
+                17.,
+                WARNING,
+                Left,
+            );
+        }
+        self.frame_edges();
+    }
+
+    pub fn help(
+        &mut self,
+        view: &View,
+        help: Option<(&Row, i64)>,
+        binding: super::KeyChord,
+        language: Language,
+    ) {
+        self.band(HELP_BAND, INSET);
+        let y = self.layout.help.y;
+        self.fill(Rect::new(0., y, WIDTH, 1.), EDGE, 0.);
         let width = WIDTH - 72.;
         let range = format!(
             "{}–{}  /  {}",
@@ -245,7 +273,7 @@ impl Panel<'_> {
             view.count
         );
         self.text(
-            Rect::new(WIDTH - 186., FOOTER + 8., 150., 28.),
+            Rect::new(WIDTH - 186., y + 8., 150., 28.),
             &range,
             16.,
             MUTED,
@@ -254,59 +282,53 @@ impl Panel<'_> {
         if let Some((row, value)) = help {
             let (label, description) = row.text();
             self.text(
-                Rect::new(36., FOOTER + 8., width - 160., 28.),
+                Rect::new(36., y + 8., width - 160., 28.),
                 label,
                 18.,
                 ACCENT,
                 Left,
             );
+            let value = match row {
+                Row::MenuKey(_) => Cow::Owned(crate::keys::label(binding)),
+                Row::Slider(..) => Cow::Owned(format!("{value}%")),
+                Row::Switch(..) => Cow::Borrowed(match (language, value != 0) {
+                    (Language::Polish, true) => "Włączone",
+                    (Language::Polish, false) => "Wyłączone",
+                    (_, true) => "On",
+                    (_, false) => "Off",
+                }),
+                _ => Cow::Borrowed(row.value_label(value).unwrap_or("")),
+            };
             let px = self.px(17.);
-            let limit = width * self.layout.scale;
-            // Give the unabridged selection the full width before wrapping the help.
+            let mut area = Rect::new(36., y + 36., width, 21.);
+            let limit = area.scaled(self.layout.scale).w;
+            // Reserve a line for the full selection. Long values can use more
+            // of the four lines, leaving up to three for the description.
             let mut i = 0;
-            for (mut rest, color) in [
-                (row.value_label(value).unwrap_or(""), TEXT),
-                (description, MUTED),
-            ] {
-                while !rest.is_empty() && i < 3 {
+            for (mut rest, color) in [(value.as_ref(), TEXT), (description, MUTED)] {
+                while !rest.is_empty() && i < 4 {
                     let (line, tail) = split_line(rest, |s| self.width(s, px) <= limit);
-                    let area = Rect::new(36., FOOTER + 36. + i as f32 * 21., width, 21.);
-                    if i == 2 && !tail.is_empty() {
+                    if i == 3 && !tail.is_empty() {
                         self.text(area, &format!("{line}…"), 17., color, Left);
                     } else {
                         self.text(area, line, 17., color, Left);
                     }
                     rest = tail;
+                    area.y += area.h;
                     i += 1;
                 }
             }
         }
-        let warnings = [
-            frame.warning.as_deref(),
-            frame.pose_failed.then_some(POSE_WARNING),
-        ];
-        let active = warnings.iter().flatten().count();
-        let strip = Rect::new(0., HEIGHT - 48., WIDTH, 48.);
+        self.frame_edges();
+    }
+
+    pub fn bottom(&mut self) {
+        self.band(BOTTOM_BAND, PANEL);
         self.fill(
-            strip,
-            if active > 0 { [46, 37, 29, 255] } else { PANEL },
+            Rect::new(0., self.layout.logical_height - 1., WIDTH, 1.),
+            EDGE,
             0.,
         );
-        self.fill(Rect::new(0., strip.y, WIDTH, 1.), EDGE, 0.);
-        if active > 0 {
-            self.fill(Rect::new(16., strip.y + 8., 3., 32.), WARNING, 1.);
-            let h = strip.h / active as f32;
-            for (i, text) in warnings.into_iter().flatten().enumerate() {
-                self.text(
-                    Rect::new(36., strip.y + i as f32 * h, width, h),
-                    text,
-                    17.,
-                    WARNING,
-                    Left,
-                );
-            }
-        }
-        self.fill(Rect::new(0., HEIGHT - 1., WIDTH, 1.), EDGE, 0.);
         self.frame_edges();
     }
 }

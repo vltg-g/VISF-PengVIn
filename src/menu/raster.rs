@@ -1,5 +1,8 @@
 //! All coordinates except the upload slices and glyph masks are logical panel pixels.
-use super::{HEADER, HEIGHT, Layout, Overlay, ROW, Rect, VISIBLE, fonts::Fonts};
+use super::{
+    BOTTOM_BAND, FIRST_ROW, HEADER_BAND, HELP_BAND, Layout, MARGIN, Overlay, Rect, WARNING_BAND,
+    fonts::Fonts,
+};
 use std::borrow::Cow;
 
 const MIN_TEXT_SIZE: f32 = 15.;
@@ -90,9 +93,12 @@ impl<'a> Panel<'a> {
 
     pub fn edge(&self, band: usize) -> u32 {
         let y = match band {
-            0 => 0.,
-            i if i > VISIBLE + 1 => HEIGHT,
-            i => HEADER + ROW * (i - 1) as f32,
+            HEADER_BAND => 0.,
+            WARNING_BAND => self.layout.warning.y,
+            HELP_BAND => self.layout.help.y,
+            FIRST_ROW..BOTTOM_BAND => self.layout.rows[band - FIRST_ROW].bounds.y,
+            BOTTOM_BAND => self.layout.logical_height - MARGIN,
+            _ => self.layout.logical_height,
         };
         (y * self.layout.scale).round() as u32
     }

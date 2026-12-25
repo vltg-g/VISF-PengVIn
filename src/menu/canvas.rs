@@ -1,8 +1,9 @@
 //! Only canvas IDs survive a pass. Never retain the borrowed Overlay or its ctx.
 
 use super::{
-    Arc, Hit, Host, KeyChord, Layout, Menu, Ordering, Overlay, POSE_HOOK_BYTES_DIFFER, Part, Row,
-    VISIBLE, View, fonts::Fonts, raster::Panel, slider_percent,
+    BAND_COUNT, BOTTOM_BAND, FIRST_ROW, HEADER_BAND, HELP_BAND, Hit, Host, KeyChord, Layout, Menu,
+    Overlay, Part, Row, VISIBLE, View, WARNING_BAND, Warnings, fonts::Fonts, raster::Panel,
+    slider_percent,
 };
 
 #[derive(Clone, PartialEq, Eq)]
@@ -12,8 +13,7 @@ pub(super) struct Frame {
     hover: Option<Hit>,
     values: [i64; VISIBLE],
     binding: KeyChord,
-    pub warning: Option<Arc<str>>,
-    pub pose_failed: bool,
+    warnings: Warnings,
 }
 
 impl Frame {
@@ -22,7 +22,7 @@ impl Frame {
         host: Host,
         view: &View,
         hover: Option<Hit>,
-        warning: Option<Arc<str>>,
+        warnings: Warnings,
         binding: KeyChord,
         capturing: bool,
     ) -> Self {
@@ -41,9 +41,8 @@ impl Frame {
             first: view.first,
             hover,
             values,
-            warning,
+            warnings,
             binding,
-            pose_failed: POSE_HOOK_BYTES_DIFFER.load(Ordering::Acquire),
         }
     }
 
@@ -64,15 +63,14 @@ impl Frame {
     fn help(&self, view: &View) -> Option<(usize, i64)> {
         let index = match self.hover {
             Some(Hit::Row(i, _)) => Some(i),
-            _ if self.tab == 1 => None,
             _ => view.indices.first().copied(),
         }?;
         let slot = view.indices.iter().position(|&i| i == index)?;
         Some((index, self.values[slot]))
     }
 
-    fn paint(&self, panel: &mut Panel, menu: &Menu, view: &View, dirty: &[bool; VISIBLE + 2]) {
-        if dirty[0] {
+    fn paint(&self, panel: &mut Panel, menu: &Menu, view: &View, dirty: &[bool; BAND_COUNT]) {
+        if dirty[HEADER_BAND] {
             panel.header(
                 menu,
                 view,
@@ -80,7 +78,18 @@ impl Frame {
                 &crate::keys::label(self.binding),
             );
         }
-        for (slot, &changed) in dirty[1..=VISIBLE].iter().enumerate() {
+        if dirty[WARNING_BAND] {
+            panel.warnings(&self.warnings);
+        }
+        if dirty[HELP_BAND] {
+            panel.help(
+                view,
+                self.help(view).map(|(i, value)| (&menu.rows[i], value)),
+                self.binding,
+                menu.language,
+            );
+        }
+        for (slot, &changed) in dirty[FIRST_ROW..BOTTOM_BAND].iter().enumerate() {
             if changed {
                 let row = view
                     .indices
@@ -89,30 +98,27 @@ impl Frame {
                 panel.row(slot, view, row, self.values[slot], self.binding);
             }
         }
-        if dirty[VISIBLE + 1] {
-            panel.footer(
-                view,
-                self.help(view).map(|(i, value)| (&menu.rows[i], value)),
-                self,
-            );
+        if dirty[BOTTOM_BAND] {
+            panel.bottom();
         }
     }
 
-    // One horizontal band each for the header, visible slots and footer.
-    fn dirty(&self, previous: Option<&Self>, view: &View) -> [bool; VISIBLE + 2] {
-        let Some(old) = previous.filter(|o| (o.tab, o.first) == (self.tab, self.first)) else {
-            return [true; VISIBLE + 2];
+    fn dirty(&self, previous: Option<&Self>, view: &View) -> [bool; BAND_COUNT] {
+        let Some(old) = previous.filter(|o| {
+            (o.tab, o.first) == (self.tab, self.first)
+                && o.warnings.lines().count() == self.warnings.lines().count()
+        }) else {
+            return [true; BAND_COUNT];
         };
-        let mut bands = [false; VISIBLE + 2];
-        bands[0] = old.binding != self.binding || old.tab_hover() != self.tab_hover();
+        let mut bands = [false; BAND_COUNT];
+        let rebound = self.tab == 1 && old.binding != self.binding;
+        bands[HEADER_BAND] = old.binding != self.binding || old.tab_hover() != self.tab_hover();
+        bands[WARNING_BAND] = old.warnings != self.warnings;
+        bands[HELP_BAND] = old.help(view) != self.help(view) || rebound;
         for (slot, &i) in view.indices.iter().enumerate() {
-            bands[slot + 1] = old.values[slot] != self.values[slot]
-                || old.part(i) != self.part(i)
-                || (self.tab == 1 && old.binding != self.binding);
+            bands[FIRST_ROW + slot] =
+                old.values[slot] != self.values[slot] || old.part(i) != self.part(i) || rebound;
         }
-        bands[VISIBLE + 1] = old.warning != self.warning
-            || old.pose_failed != self.pose_failed
-            || old.help(view) != self.help(view);
         bands
     }
 }
@@ -153,16 +159,19 @@ impl Canvas {
         if self.fonts.is_empty() {
             // Immediate-mode Overlay commands must be replayed even on idle frames.
             let mut panel = Panel::overlay(l, surface, &mut self.fonts);
-            frame.paint(&mut panel, menu, view, &[true; VISIBLE + 2]);
+            frame.paint(&mut panel, menu, view, &[true; BAND_COUNT]);
             return;
         }
         let p = l.panel;
         let size = (p.w as u32, p.h as u32);
         if self.size != size || self.scale != l.scale {
             self.destroy(surface);
-            self.fonts.clear_masks();
             self.size = size;
-            self.scale = l.scale;
+            // A warning can resize the canvas without changing the glyph sizes.
+            if self.scale != l.scale {
+                self.fonts.clear_masks();
+                self.scale = l.scale;
+            }
         }
         let (w, h) = size;
         let id = match self.id {
@@ -235,8 +244,7 @@ mod tests {
             first: 0,
             hover: None,
             values: [0; VISIBLE],
-            warning: None,
-            pose_failed: false,
+            warnings: Warnings::default(),
             binding: crate::keys::DEFAULT,
         }
     }
@@ -274,35 +282,35 @@ mod tests {
                 hover: Some(Hit::Row(4, Part::Prev)),
                 ..frame()
             }),
-            [2, VISIBLE + 1]
+            [HELP_BAND, FIRST_ROW + 1]
         );
-        assert_eq!(
-            changed(Frame {
-                warning: Some("Konflikt".into()),
-                ..frame()
-            }),
-            [VISIBLE + 1]
-        );
-        assert_eq!(
-            changed(Frame {
-                pose_failed: true,
-                ..frame()
-            }),
-            [VISIBLE + 1]
-        );
-        assert_eq!(changed(Frame { tab: 1, ..frame() }).len(), VISIBLE + 2);
+        let mut next = frame();
+        for (conflict, pose_failed) in [
+            (Some("Konflikt"), false),
+            (Some("Konflikt"), true),
+            (None, true),
+            (None, false),
+        ] {
+            let previous = next.clone();
+            next.warnings = Warnings {
+                conflict: conflict.map(Into::into),
+                pose_failed,
+            };
+            assert_eq!(next.dirty(Some(&previous), &view), [true; BAND_COUNT]);
+        }
+        assert_eq!(changed(Frame { tab: 1, ..frame() }).len(), BAND_COUNT);
         assert_eq!(
             changed(Frame {
                 first: 3,
                 ..frame()
             })
             .len(),
-            VISIBLE + 2
+            BAND_COUNT
         );
     }
 
     #[test]
-    fn changing_the_hovered_value_also_refreshes_its_footer() {
+    fn changing_the_hovered_value_also_refreshes_help() {
         let view = View {
             tab: 0,
             first: 0,
@@ -317,8 +325,8 @@ mod tests {
         next.values[1] = 4;
         assert_eq!(next.help(&view), Some((3, 4)));
         let bands = next.dirty(Some(&old), &view);
-        assert!(bands[2] && bands[VISIBLE + 1]);
-        assert!(!bands[0] && !bands[1]);
+        assert!(bands[HELP_BAND] && bands[FIRST_ROW + 1]);
+        assert!(!bands[HEADER_BAND] && !bands[WARNING_BAND] && !bands[FIRST_ROW]);
     }
 
     #[test]
@@ -327,7 +335,10 @@ mod tests {
         rows.extend((3..20).map(|id| Row::Switch(id, &SWITCH)));
         let menu = Menu::new(crate::keys::DEFAULT, rows);
         let view = State::default().view(&menu.tabs);
-        let l = layout(1280., 720.);
+        let mut next = frame();
+        next.warnings.conflict = Some("Konflikty klawiszy: ViceHook (F4)".into());
+        next.warnings.pose_failed = true;
+        let l = layout(1280., 720., next.warnings.lines().count());
         let stride = l.panel.w as usize * 4;
         let mut gpu = vec![0; stride * l.panel.h as usize];
         let mut canvas = Canvas {
@@ -335,7 +346,6 @@ mod tests {
             fonts: Fonts::load(Language::Polish, |_, _| {}),
             ..Canvas::default()
         };
-        let mut next = frame();
         let mut paint = |canvas: &mut Canvas, frame: Frame| {
             let mut uploads = Vec::new();
             assert!(canvas.repaint(&menu, &l, &view, frame, |y, h, bytes| {
@@ -347,24 +357,36 @@ mod tests {
         };
         assert_eq!(paint(&mut canvas, next.clone()), [(0, l.panel.h as u32)]);
         assert!(canvas.repaint(&menu, &l, &view, next.clone(), |_, _, _| panic!()));
+        next.warnings.conflict = Some("Konflikty klawiszy: Kerosene (F6)".into());
+        let strip = l.warning.scaled(l.scale);
+        assert_eq!(
+            paint(&mut canvas, next.clone()),
+            [(strip.y as u32, strip.h as u32)]
+        );
+
+        // Adjacent bands for help and the first two rows merge into one upload.
         next.values[0] = Language::Japanese.index().into();
         next.values[1] = 1;
         next.hover = Some(Hit::Row(view.indices[1], Part::Switch));
-        let rects = paint(&mut canvas, next.clone());
-        assert_eq!(rects.len(), 2);
+        let help = l.help.scaled(l.scale);
+        let third = l.rows[2].bounds.scaled(l.scale);
         assert_eq!(
-            rects[0].0,
-            l.pixels(l.rows[0].bounds).y as u32 - l.panel.y as u32
-        );
-        assert_eq!(
-            rects[0].1,
-            l.pixels(l.rows[0].bounds).h as u32 + l.pixels(l.rows[1].bounds).h as u32
+            paint(&mut canvas, next.clone()),
+            [(help.y as u32, (third.y - help.y) as u32)]
         );
         next.hover = Some(Hit::Row(1, Part::Next));
         next.values[VISIBLE - 1] = 75;
-        next.warning = Some("Konflikty klawiszy: ViceHook (F4)".into());
-        next.pose_failed = true;
-        assert_eq!(paint(&mut canvas, next.clone()).len(), 2);
+        // The unchanged first row now separates help from the list updates.
+        let second = l.rows[1].bounds.scaled(l.scale);
+        let last = l.rows[VISIBLE - 1].bounds.scaled(l.scale);
+        assert_eq!(
+            paint(&mut canvas, next.clone()),
+            [
+                (help.y as u32, help.h as u32),
+                (second.y as u32, second.h as u32),
+                (last.y as u32, last.h as u32),
+            ]
+        );
         canvas.previous = None;
         canvas.rgba.fill(0);
         assert!(canvas.repaint(&menu, &l, &view, next, |_, _, _| true));

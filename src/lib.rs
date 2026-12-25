@@ -12,6 +12,60 @@ fn ascii(text: &str) -> std::borrow::Cow<'_, str> {
     deunicode::deunicode_with_tofu_cow(text, "-")
 }
 
+fn startup_notice(language: Language, binding: KeyChord, failed: bool) -> String {
+    let ver = env!("CARGO_PKG_VERSION");
+    let key = keys::label(binding);
+    let notice = match (language, failed) {
+        (Language::Polish, false) => format!("VISF v{ver} gotowy - menu: {key}"),
+        (_, false) => format!("VISF v{ver} ready - menu: {key}"),
+        (Language::Polish, true) => format!("VISF v{ver}: błąd hooka! Menu: {key}"),
+        (_, true) => format!("VISF v{ver}: hook error! Menu: {key}"),
+    };
+    // PengVIn fits by pixel width. At 800x600 even 50 characters can
+    // truncate a wide key name, so shorten the status before the chord.
+    if notice.chars().count() <= 46 {
+        notice
+    } else if failed {
+        format!("VISF v{ver} HOOK! {key}")
+    } else {
+        format!("VISF v{ver} Menu: {key}")
+    }
+}
+
+#[test]
+fn startup_toast_uses_the_active_shortcut_and_reports_hook_failure() {
+    use pengvin_mod::input::{MOD_ALT, MOD_CTRL, MOD_SHIFT};
+
+    let ver = env!("CARGO_PKG_VERSION");
+    let wide = KeyChord::new(0x6a, MOD_SHIFT | MOD_ALT);
+    assert_eq!(
+        startup_notice(Language::Polish, wide, false),
+        format!("VISF v{ver} Menu: Shift+Alt+NumpadMul")
+    );
+    let key = KeyChord::new(b'K', MOD_CTRL);
+    for (lang, failed, status) in [
+        (Language::Polish, false, " gotowy - menu:"),
+        (Language::English, false, " ready - menu:"),
+        (Language::Polish, true, ": blad hooka! Menu:"),
+        (Language::English, true, ": hook error! Menu:"),
+    ] {
+        assert_eq!(
+            ascii(&startup_notice(lang, key, failed)),
+            format!("VISF v{ver}{status} Ctrl+K")
+        );
+        for vk in (0..=255).filter(|&vk| keys::bindable(vk)) {
+            let chord = KeyChord::new(vk, MOD_CTRL | MOD_SHIFT | MOD_ALT);
+            let text = startup_notice(lang, chord, failed);
+            let text = ascii(&text);
+            assert!(
+                text.len() <= 50 && text.ends_with(&keys::label(chord)),
+                "{text}"
+            );
+            assert_eq!(text.to_ascii_lowercase().contains("hook"), failed);
+        }
+    }
+}
+
 // Changing the choice takes effect next launch. Never reinstall hooks here.
 unsafe extern "C" fn language_changed(_: usize, _: u32, index: u32) {
     if let Some(host) = active_host() {
@@ -89,10 +143,11 @@ use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Mutex, OnceLock, RwLock};
+use std::sync::{Mutex, Once, OnceLock, RwLock};
 
 use bbc_mods::host::PadSnapshot;
 use bbc_mods::switches::{ChoiceEntry, Slider, SwitchEntry};
+use pengvin_mod::actions::KeyChord;
 use pengvin_mod::config::ConfigId;
 use pengvin_mod::detours::{
     DetourDesc, HOOK_BUSY, HOOK_BYTES_DIFFER, HOOK_INVALID, HOOK_NO_MEMORY, HOOK_NOT_FOUND,
@@ -811,6 +866,7 @@ fn register_ttdb_overlays(host: Host) {
 
 struct VisfPengvinMod {
     menu: Menu,
+    startup_toast: Once,
     portrait_probe: Option<u64>,
     strangers_art: Option<u64>,
 }
@@ -881,7 +937,12 @@ impl NativeMod for VisfPengvinMod {
         host.log(LogLevel::Info, "visf-pengvin: intimacy::install finished");
 
         std::mem::forget(init_guard);
-        Ok(Self { menu, portrait_probe, strangers_art })
+        Ok(Self {
+            menu,
+            startup_toast: Once::new(),
+            portrait_probe,
+            strangers_art,
+        })
     }
 
     fn tick(&self, _frame: u32, _dt: f64, _player_ready: bool) {
@@ -892,6 +953,22 @@ impl NativeMod for VisfPengvinMod {
 
     fn overlay(&self, surface: &Overlay) {
         if let Some(host) = active_host() {
+            // PengVIn starts the expiry timer on enqueue and renders toasts after
+            // mod overlays. Wait for a drawable frame so loading can't eat the toast.
+            if surface.width.is_finite()
+                && surface.height.is_finite()
+                && surface.width > 0.
+                && surface.height > 0.
+            {
+                self.startup_toast.call_once(|| {
+                    let notice = startup_notice(
+                        self.menu.language,
+                        self.menu.binding(),
+                        POSE_HOOK_BYTES_DIFFER.load(Ordering::Acquire),
+                    );
+                    host.toast(&ascii(&notice), 4000);
+                });
+            }
             self.menu.draw(*host, surface);
         }
     }

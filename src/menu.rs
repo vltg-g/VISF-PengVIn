@@ -364,7 +364,7 @@ pub struct Menu {
     rows: Vec<Row>,
     tabs: [Vec<usize>; TAB_COUNT],
     titles: [&'static str; TAB_COUNT],
-    language: Language,
+    pub(super) language: Language,
     state: Mutex<State>,
     canvas: Mutex<canvas::Canvas>,
 }
@@ -398,6 +398,10 @@ impl Menu {
 
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(super) fn binding(&self) -> KeyChord {
+        self.state().binding
     }
 
     fn canvas(&self) -> MutexGuard<'_, canvas::Canvas> {
@@ -510,13 +514,44 @@ impl Menu {
     }
 }
 
+// A single snapshot determines both the geometry and the content of this pass.
+#[derive(Clone, Default, PartialEq, Eq)]
+struct Warnings {
+    conflict: Option<Arc<str>>,
+    pose_failed: bool,
+}
+
+impl Warnings {
+    fn lines(&self) -> impl Iterator<Item = &str> {
+        const POSE_WARNING: &str =
+            "PoseAndUpdateFused (+0x4da5740): HOOK_BYTES_DIFFER (2). Disable Kerosene and restart.";
+        [
+            self.conflict.as_deref(),
+            self.pose_failed.then_some(POSE_WARNING),
+        ]
+        .into_iter()
+        .flatten()
+    }
+}
+
 // Logical pixels. Drawing and hit testing use the same transform and row boundaries.
 const WIDTH: f32 = 1160.0;
 const HEADER: f32 = 132.0;
 const ROW: f32 = 46.0;
 const VISIBLE: usize = 14;
-const FOOTER: f32 = HEADER + ROW * VISIBLE as f32;
-const HEIGHT: f32 = FOOTER + 150.0;
+const WARNING_LINE: f32 = 28.0;
+const HELP_HEIGHT: f32 = 128.0;
+const LIST_HEIGHT: f32 = ROW * VISIBLE as f32;
+const MARGIN: f32 = 12.0;
+
+// Horizontal repaint bands, in display order. The warning band can be empty.
+const HEADER_BAND: usize = 0;
+const WARNING_BAND: usize = 1;
+const HELP_BAND: usize = 2;
+const FIRST_ROW: usize = 3;
+const BOTTOM_BAND: usize = FIRST_ROW + VISIBLE;
+const BAND_COUNT: usize = BOTTOM_BAND + 1;
+
 const PREV: f32 = WIDTH - 420.0;
 const NEXT: f32 = WIDTH - 84.0;
 const BUTTON: f32 = 42.0;
@@ -614,15 +649,22 @@ struct Layout {
     panel: Rect,
     scale: f32,
     tabs: [Rect; TAB_COUNT],
+    warning: Rect,
+    help: Rect,
+    logical_height: f32,
     rows: [RowLayout; VISIBLE],
 }
 
-fn layout(width: f32, height: f32) -> Layout {
+fn layout(width: f32, height: f32, warning_lines: usize) -> Layout {
+    let warning = Rect::new(0., HEADER, WIDTH, WARNING_LINE * warning_lines as f32);
+    let help = Rect::new(0., warning.y + warning.h, WIDTH, HELP_HEIGHT);
+    let list_y = help.y + help.h;
+    let logical_height = list_y + LIST_HEIGHT + MARGIN;
     let scale = (width / (WIDTH + 48.0))
-        .min(height / (HEIGHT + 56.0))
-        // At most 3480 x 2778 RGBA8 (~37 MiB), even on an 8K output.
+        .min(height / (logical_height + 56.0))
+        // At most 3480 x 2916 RGBA8 (~39 MiB), even on an 8K output.
         .min((height / 1080.0).clamp(0.9, 3.0));
-    let mut panel = Rect::new(0.0, 0.0, WIDTH, HEIGHT).scaled(scale);
+    let mut panel = Rect::new(0.0, 0.0, WIDTH, logical_height).scaled(scale);
     panel.x = ((width - panel.w) / 2.0).round();
     panel.y = ((height - panel.h) / 2.0).round();
     let stride = 284.0;
@@ -631,7 +673,7 @@ fn layout(width: f32, height: f32) -> Layout {
         Rect::new(x + 4.0, 76.0, stride - 8.0, 44.0)
     });
     let rows = std::array::from_fn(|i| {
-        let bounds = Rect::new(16.0, HEADER + i as f32 * ROW, WIDTH - 40.0, ROW);
+        let bounds = Rect::new(16.0, list_y + i as f32 * ROW, WIDTH - 40.0, ROW);
         let y = bounds.center().1;
         RowLayout {
             bounds,
@@ -647,6 +689,9 @@ fn layout(width: f32, height: f32) -> Layout {
         panel,
         scale,
         tabs,
+        warning,
+        help,
+        logical_height,
         rows,
     }
 }
@@ -750,19 +795,23 @@ impl Menu {
         if !is_open() && self.state().pending.is_empty() {
             return;
         }
-        let l = layout(surface.width, surface.height);
+        let pointer = Pointer::read(host);
+        let mut state = self.state();
+        let warnings = Warnings {
+            conflict: state.warning.clone(),
+            pose_failed: POSE_HOOK_BYTES_DIFFER.load(Ordering::Acquire),
+        };
+        let l = layout(surface.width, surface.height, warnings.lines().count());
         if !surface.width.is_finite()
             || !surface.height.is_finite()
             || l.panel.w < 1.0
             || l.panel.h < 1.0
         {
+            drop(state);
             self.canvas().destroy(surface);
             return;
         }
-        let pos = Pointer::read(host).pixels(&l);
-        let mut state = self.state();
-        let (view, hover, clicks) = state.frame(self, &l, pos);
-        let warning = state.warning.clone();
+        let (view, hover, clicks) = state.frame(self, &l, pointer.pixels(&l));
         let binding = state.binding;
         let capturing = state.capturing;
         drop(state);
@@ -780,7 +829,7 @@ impl Menu {
         if !is_open() {
             return;
         }
-        let frame = canvas::Frame::read(self, host, &view, hover, warning, binding, capturing);
+        let frame = canvas::Frame::read(self, host, &view, hover, warnings, binding, capturing);
         self.canvas().draw(surface, self, &l, &view, frame);
     }
 }
@@ -800,7 +849,7 @@ mod tests {
             vec![Row::Switch(1, &PRESET), Row::MenuKey(Language::Polish)],
         );
         assert_eq!(menu.tabs[1], [1, 0]);
-        let l = layout(1920., 1080.);
+        let l = layout(1920., 1080., 0);
         let r = &l.rows[0];
         for rect in [r.bounds, r.prev, r.value, r.next] {
             assert_eq!(
@@ -884,14 +933,25 @@ mod tests {
             keys::DEFAULT,
             (1..=16).map(|id| Row::Switch(id, &SWITCH)).collect(),
         );
-        for (w, h) in [
+        for (w, h, lines) in [
             (1280., 720.),
             (1920., 1080.),
             (2560., 1440.),
             (3440., 1440.),
             (800., 600.),
-        ] {
-            let l = layout(w, h);
+        ]
+        .into_iter()
+        .flat_map(|(w, h)| (0..=2).map(move |lines| (w, h, lines)))
+        {
+            let l = layout(w, h, lines);
+            let strip = l.pixels(l.warning);
+            let help = l.pixels(l.help);
+            assert_eq!(strip.h == 0., lines == 0);
+            assert_eq!(strip.y + strip.h, help.y);
+            assert_eq!(help.y + help.h, l.pixels(l.rows[0].bounds).y);
+            for area in [strip, help] {
+                assert_eq!(l.hit(Some(area.center()), &menu.tabs[0], &menu.rows), None);
+            }
             let mut state = State::default();
             state.mouse(false, -100, Pointer::Missing);
             for (slot, r) in l.rows.iter().enumerate() {
@@ -926,7 +986,7 @@ mod tests {
             }
         }
         assert_eq!(
-            Pointer::from_view(PointerView::default()).pixels(&layout(1920., 1080.)),
+            Pointer::from_view(PointerView::default()).pixels(&layout(1920., 1080., 0)),
             None
         );
     }
@@ -939,7 +999,7 @@ mod tests {
         );
         assert_eq!(menu.tabs[0], [1, 0]);
         assert_eq!(menu.titles, ["Ogólne", "Klawiatura i mysz", "Kontroler"]);
-        let l = layout(2560., 1440.);
+        let l = layout(2560., 1440., 0);
         let mut state = State::default();
         for (slot, index) in [(0, 1), (1, 0)] {
             let r = &l.rows[slot];
@@ -959,7 +1019,7 @@ mod tests {
             state.frame(&menu, &l, None);
         }
         assert!(state.edits.is_empty());
-        for y in [HEADER - 1., FOOTER + 1.] {
+        for y in [l.rows[0].bounds.y - 1., l.logical_height - MARGIN + 1.] {
             assert!(
                 l.hit(
                     Some(l.pixels(Rect::new(CENTER, y, 0., 0.)).center()),
@@ -1002,7 +1062,7 @@ mod tests {
             (1, 0, 4),
             (1, 100, 0),
         ] {
-            let l = layout(1920., 1080.);
+            let l = layout(1920., 1080., 0);
             state.mouse(true, 0, Pointer::Output(l.pixels(l.tabs[tab]).center()));
             state.mouse(false, wheel, Pointer::Missing);
             let (view, hover, _) = state.frame(&menu, &l, Some(l.pixels(l.tabs[tab]).center()));
@@ -1011,7 +1071,7 @@ mod tests {
             let (x, y) = l.pixels(l.rows[VISIBLE - 1].switch).center();
             state.mouse(true, 0, Pointer::Window(x / l.width, y / l.height));
             state.mouse(false, 0, Pointer::Missing);
-            let resized = layout(2560., 1440.);
+            let resized = layout(2560., 1440., 0);
             let last = resized.pixels(resized.rows[VISIBLE - 1].switch).center();
             state.frame(&menu, &resized, Some(last));
             assert_eq!(state.edits, [((expected + VISIBLE - 1) * 3 + tab, true)]);
@@ -1025,7 +1085,7 @@ mod tests {
             keys::DEFAULT,
             vec![Row::Switch(1, &SWITCH), Row::Switch(2, &SWITCH)],
         );
-        let l = layout(2560., 1440.);
+        let l = layout(2560., 1440., 0);
         let mut state = State::default();
         for r in &l.rows[..2] {
             state.mouse(true, 0, Pointer::Output(l.pixels(r.switch).center()));
