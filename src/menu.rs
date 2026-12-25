@@ -2,6 +2,7 @@
 //! The overlay resolves queued input against the same geometry and cursor as hover.
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
 use pengvin_mod::actions::{ActionId, KeyChord};
 use pengvin_mod::config::{Config, ConfigId};
@@ -24,13 +25,12 @@ pub fn is_open() -> bool {
     OPEN.load(Ordering::Acquire)
 }
 
-pub fn register_toggle(host: Host) -> Result<(), String> {
+pub fn register_toggle(host: Host) -> Result<ActionId, String> {
     host.actions()
         .action("toggle_menu", "Toggle VISF Settings Menu")
         .default_key(KeyChord::key(VK_F4))
         .on_trigger(toggle_menu, 0)
-        .ok_or_else(|| "VISF: could not register toggle_menu".to_owned())?;
-    Ok(())
+        .ok_or_else(|| "VISF: could not register toggle_menu".to_owned())
 }
 
 // PengVIn dispatches actions on the script thread. Keep the guard through all input calls.
@@ -213,6 +213,8 @@ impl Row {
 
 #[derive(Default)]
 struct State {
+    last_check: Option<Instant>,
+    warning: Option<String>,
     esc_down: bool,
     left_down: bool,
     tab: usize,
@@ -327,12 +329,13 @@ pub struct Menu {
     rows: Vec<Row>,
     tabs: [Vec<usize>; TAB_COUNT],
     titles: [&'static str; TAB_COUNT],
-    key_hint: &'static str,
+    language: Language,
+    toggle_id: ActionId,
     state: Mutex<State>,
 }
 
 impl Menu {
-    pub fn new(rows: Vec<Row>) -> Self {
+    pub fn new(toggle_id: ActionId, rows: Vec<Row>) -> Self {
         // Keep edits indexed by the original registry, even after changing tabs.
         let mut tabs: [Vec<usize>; TAB_COUNT] = Default::default();
         let mut language = Language::default();
@@ -349,10 +352,8 @@ impl Menu {
             rows,
             tabs,
             titles: tab_titles(language),
-            key_hint: match language {
-                Language::Polish => "Aby uniknąć konfliktu z ViceHook/Kerosene, zmień klawisz menu (domyślnie F4) w PengVIn > Mods. F6–F9 mogą kolidować ze skrótami auto w settings.ini Kerosene.",
-                _ => "Rebind the menu key (default F4) in PengVIn > Mods to avoid ViceHook/Kerosene conflicts. F6–F9 may conflict with Kerosene's auto shortcuts in settings.ini.",
-            },
+            language,
+            toggle_id,
             state: Mutex::default(),
         }
     }
@@ -409,7 +410,8 @@ impl Menu {
                 );
             }
         }
-        if BINDINGS_CHANGED.swap(false, Ordering::AcqRel) {
+        let changed = BINDINGS_CHANGED.swap(false, Ordering::AcqRel);
+        if changed {
             // Presets rewrite several keys; individual edits change the detected preset.
             for row in &self.rows {
                 if let Row::Choice(id, e, options) = row
@@ -421,6 +423,19 @@ impl Menu {
                     }
                 }
             }
+        }
+
+        // Read files on the script thread, outside the input lock and never per frame.
+        let mut state = self.state();
+        if !is_open() {
+            state.last_check = None;
+            state.warning = None;
+        } else if changed || state.last_check.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
+            state.last_check = Some(Instant::now());
+            drop(state);
+            let menu = host.actions_ext().get_binding(self.toggle_id).map(|(key, _)| key);
+            let warning = crate::conflicts::warning(host, menu, self.language);
+            self.state().warning = warning;
         }
     }
 }
@@ -435,7 +450,7 @@ const HEIGHT: f32 = FOOTER + 122.0;
 const PREV: f32 = 588.0;
 const NEXT: f32 = 882.0;
 const BUTTON: f32 = 42.0;
-const CENTER: f32 = (PREV + NEXT + BUTTON) / 2.0;
+const CENTER: f32 = WIDTH * 0.6;
 const TITLE: &str = concat!("VISF-PengVIn v", env!("CARGO_PKG_VERSION"));
 
 type Color = [f32; 4];
@@ -665,19 +680,19 @@ impl Panel<'_> {
         );
     }
 
-    fn help(&self, (label, mut help): (&str, &str)) {
+    fn help(&self, (label, mut help): (&str, &str), lines: usize) {
         let width = WIDTH - 72.0;
         self.text(36.0, FOOTER + 24.0, width, label, 18.0, ACCENT, 0);
         let fits = |s: &str| {
             self.surface.measure(s, self.font * 17.0 / 19.0).0 <= width * self.layout.scale
         };
-        for i in 0..3 {
+        for i in 0..lines {
             if help.is_empty() {
                 break;
             }
             let (line, rest) = split_line(help, fits);
             let y = FOOTER + 50.0 + i as f32 * 23.0;
-            if i == 2 && !rest.is_empty() {
+            if i + 1 == lines && !rest.is_empty() {
                 self.text(36.0, y, width, &format!("{line}..."), 17.0, MUTED, 0);
             } else {
                 self.text(36.0, y, width, line, 17.0, MUTED, 0);
@@ -802,7 +817,10 @@ impl Menu {
         }
         let l = layout(surface.width, surface.height);
         let pos = Pointer::read(host).pixels(&l);
-        let (view, hover, clicks) = self.state().frame(self, &l, pos);
+        let mut state = self.state();
+        let (view, hover, clicks) = state.frame(self, &l, pos);
+        let warning = state.warning.clone();
+        drop(state);
         for click in clicks {
             let (x, y) = click.pos.unwrap_or((f32::NAN, f32::NAN));
             let (index, key) = match click.hit {
@@ -845,7 +863,7 @@ impl Menu {
         let pose_hook_failed = POSE_HOOK_BYTES_DIFFER.load(Ordering::Acquire);
         let title_y = if pose_hook_failed { 26.0 } else { 38.0 };
         panel.rect(24.0, title_y - 14.0, 4.0, 28.0, ACCENT, 2.0);
-        panel.text(42.0, title_y, 510.0, TITLE, 26.0, TEXT, 0);
+        panel.text(42.0, title_y, 450.0, TITLE, 26.0, TEXT, 0);
         panel.text(
             CENTER,
             title_y,
@@ -855,7 +873,9 @@ impl Menu {
             MUTED,
             1,
         );
-        panel.text(924.0, title_y, 104.0, "Menu / Esc", 17.0, ACCENT, 2);
+        let binding = host.actions_ext().format_binding(self.toggle_id);
+        let hint = binding.map_or_else(|| "Esc".to_owned(), |key| format!("{key} / Esc"));
+        panel.text(924.0, title_y, 260.0, &hint, 17.0, ACCENT, 2);
         if pose_hook_failed {
             panel.text(
                 24.0,
@@ -898,9 +918,10 @@ impl Menu {
             _ => indices.first().copied(),
         };
         if let Some(i) = help {
-            panel.help(self.rows[i].text());
-        } else if tab == 1 {
-            panel.help((self.titles[tab], self.key_hint));
+            panel.help(self.rows[i].text(), if warning.is_some() { 2 } else { 3 });
+        }
+        if let Some(text) = warning {
+            panel.text(36.0, FOOTER + 100.0, WIDTH - 72.0, &text, 17.0, WARNING, 0);
         }
         surface.pop_clip();
     }
@@ -950,7 +971,7 @@ mod tests {
 
     #[test]
     fn switch_label_and_track_hit_the_same_row_at_window_scale() {
-        let menu = Menu::new((1..=16).map(|id| Row::Switch(id, &SWITCH)).collect());
+        let menu = Menu::new(1, (1..=16).map(|id| Row::Switch(id, &SWITCH)).collect());
         for (w, h) in [
             (1280., 720.),
             (1920., 1080.),
@@ -1000,10 +1021,13 @@ mod tests {
 
     #[test]
     fn only_drawn_buttons_change_sliders_and_language_is_first() {
-        let menu = Menu::new(vec![
-            Row::Slider(1, &SLIDER),
-            Row::Language(2, Language::Polish),
-        ]);
+        let menu = Menu::new(
+            1,
+            vec![
+                Row::Slider(1, &SLIDER),
+                Row::Language(2, Language::Polish),
+            ],
+        );
         assert_eq!(menu.tabs[0], [1, 0]);
         assert_eq!(menu.titles, ["Ogólne", "Klawiatura i mysz", "Kontroler"]);
         let l = layout(2560., 1440.);
@@ -1049,6 +1073,7 @@ mod tests {
             ..SWITCH
         };
         let menu = Menu::new(
+            1,
             (0..18)
                 .flat_map(|i| {
                     [
@@ -1087,7 +1112,7 @@ mod tests {
 
     #[test]
     fn separate_presses_before_one_frame_keep_their_own_targets() {
-        let menu = Menu::new(vec![Row::Switch(1, &SWITCH), Row::Switch(2, &SWITCH)]);
+        let menu = Menu::new(1, vec![Row::Switch(1, &SWITCH), Row::Switch(2, &SWITCH)]);
         let l = layout(2560., 1440.);
         let mut state = State::default();
         for r in &l.rows[..2] {

@@ -51,6 +51,8 @@ mod strip_club;
 mod undress;
 
 #[cfg(not(windows))]
+pub use keybinds::{name_to_vk, shortcut_keys, vk_to_name};
+#[cfg(not(windows))]
 pub use strangers::set_strangers_portrait_probe;
 #[cfg(not(windows))]
 pub use strangers_textures::{PesterArt, StrangersPortraitProbe, find_phone_game_dir, find_strangers_portrait_probe, is_strangers_ui_archive, StrangersArt, set_strangers_art_ready};

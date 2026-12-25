@@ -1,3 +1,4 @@
+mod conflicts;
 mod language;
 mod menu;
 mod portrait_capture;
@@ -69,7 +70,7 @@ fn legacy_config_switches_migrate_to_slider_percentages() {
 
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock, RwLock};
 
@@ -567,7 +568,17 @@ fn ambient_switch_defaults_off_without_changing_existing_switches() {
     assert!(!switch_default("intimacy.flirt", Some(false)));
 }
 
-fn mirror_switches_to_pengvin_config(host: Host, language: Language, language_id: ConfigId) -> Menu {
+// The host gives each mod .pengvin/data/<mod_id>.
+fn pengvin_dir(host: &Host) -> Option<&Path> {
+    Path::new(host.data_dir()).parent()?.parent()
+}
+
+fn mirror_switches_to_pengvin_config(
+    host: Host,
+    language: Language,
+    language_id: ConfigId,
+    toggle_id: pengvin_mod::actions::ActionId,
+) -> Menu {
     const VOCAL_INTENSITY_KEY: &str = "intimacy.vocal_intensity";
 
     let switches = bbc_mods::switches::all_switches();
@@ -576,9 +587,7 @@ fn mirror_switches_to_pengvin_config(host: Host, language: Language, language_id
     let _ = MIRRORED_CHOICES.set(choices);
     let _ = MIRRORED_SLIDERS.set(bbc_mods::switches::all_sliders());
 
-    let saved_config = std::path::Path::new(host.data_dir())
-        .parent()
-        .and_then(std::path::Path::parent)
+    let saved_config = pengvin_dir(&host)
         .and_then(|root| std::fs::read_to_string(root.join("config/visf-pengvin.toml")).ok())
         .and_then(|text| toml_edit::Document::parse(text).ok());
 
@@ -754,7 +763,7 @@ fn mirror_switches_to_pengvin_config(host: Host, language: Language, language_id
             "visf-pengvin: mirrored {count} setting(s) into PengVIn config and VISF settings menu (applied={applied} value(s), keybinds={keys_applied}, intimacy.enabled={enabled_now:?})"
         ),
     );
-    Menu::new(rows)
+    Menu::new(toggle_id, rows)
 }
 
 fn register_ttdb_overlays(host: Host) {
@@ -844,14 +853,14 @@ impl NativeMod for VisfPengvinMod {
         let (language, language_id) = language::register(host, language_changed)
             .ok_or_else(|| "VISF: could not register intimacy.language".to_owned())?;
         host.log(LogLevel::Info, &format!("VISF active language: {language:?}"));
-        menu::register_toggle(host)?;
+        let toggle_id = menu::register_toggle(host)?;
         intimacy::set_language(language);
         let strangers_art = portrait_probe::start_normal(host);
         let portrait_probe = portrait_probe::start(host);
         intimacy::set_strangers_capture(portrait_capture::capture);
         POSE_HOOK_BYTES_DIFFER.store(false, Ordering::Release);
         intimacy::install(base);
-        let menu = mirror_switches_to_pengvin_config(host, language, language_id);
+        let menu = mirror_switches_to_pengvin_config(host, language, language_id, toggle_id);
         host.log(LogLevel::Info, "visf-pengvin: intimacy::install finished");
 
         std::mem::forget(init_guard);

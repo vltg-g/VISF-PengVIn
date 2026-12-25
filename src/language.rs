@@ -2,7 +2,6 @@ use pengvin_mod::{
     Host,
     config::{ConfigChoiceFn, ConfigId},
 };
-use std::path::Path;
 use visf_locales::LANGUAGE_KEY;
 
 // The installer and the backend use this same append-only enum and choice order.
@@ -18,9 +17,7 @@ fn saved_choice(text: &str) -> Option<Language> {
 // PengVIn copies the label before it returns the first choice handle. Use the
 // saved file for that label alone. The SDK controls the actual session choice.
 pub fn register(host: Host, callback: ConfigChoiceFn) -> Option<(Language, ConfigId)> {
-    let initial = Path::new(host.data_dir())
-        .parent()
-        .and_then(Path::parent)
+    let initial = crate::pengvin_dir(&host)
         .and_then(|dir| std::fs::read_to_string(dir.join("config/visf-pengvin.toml")).ok())
         .and_then(|text| saved_choice(&text))
         .unwrap_or_default()

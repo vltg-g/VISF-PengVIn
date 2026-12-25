@@ -1278,6 +1278,14 @@ pub fn init() {
     }
 }
 
+/// Read both slots of the four default F6-F9 actions without triggering INI reloads or writes.
+#[cfg(not(windows))]
+pub fn shortcut_keys() -> [KeyPair; 4] {
+    use Action::{CycleCamera, CycleOutfit, OpenModal, QuickStart};
+    let guard = state().lock().unwrap_or_else(|e| e.into_inner());
+    [CycleCamera, OpenModal, QuickStart, CycleOutfit].map(|action| guard.bindings.get(action))
+}
+
 /// Returns a snapshot of the active keybinds, hot-reloading `intimacy-keys.ini` & `bindings.ini` if modified on disk.
 pub fn current() -> Bindings {
     let Ok(mut g) = state().lock() else {
