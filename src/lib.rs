@@ -860,7 +860,8 @@ impl NativeMod for VisfPengvinMod {
         intimacy::set_strangers_capture(portrait_capture::capture);
         POSE_HOOK_BYTES_DIFFER.store(false, Ordering::Release);
         intimacy::install(base);
-        let menu = mirror_switches_to_pengvin_config(host, language, language_id, toggle_id);
+        let mut menu = mirror_switches_to_pengvin_config(host, language, language_id, toggle_id);
+        menu.load_fonts(host);
         host.log(LogLevel::Info, "visf-pengvin: intimacy::install finished");
 
         std::mem::forget(init_guard);
@@ -896,7 +897,7 @@ impl NativeMod for VisfPengvinMod {
     fn shutdown(&self) {
         // Drain in-flight calls before cleanup. Only this stack retains the API.
         let Some(host) = detach_host() else { return };
-        Menu::close(host);
+        self.menu.shutdown(host);
         intimacy::set_strangers_enabled(false);
         intimacy::stop_strangers_capture();
         intimacy::set_strangers_art_ready(false);

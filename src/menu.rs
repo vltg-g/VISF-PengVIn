@@ -1,7 +1,7 @@
 //! Native VISF settings panel. Only the script thread applies edits to VISF.
 //! The overlay resolves queued input against the same geometry and cursor as hover.
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use pengvin_mod::actions::{ActionId, KeyChord};
@@ -15,8 +15,15 @@ use crate::{
     is_layout_choice, slider_percent,
 };
 
+mod canvas;
+mod fonts;
+mod paint;
+mod raster;
+
 const ESC: u8 = 0x1b;
 const DISMISS: &str = "intimacy.dismiss_all_followers";
+// A close and reopen can both precede the next overlay pass.
+static DISCARD_CANVAS: AtomicBool = AtomicBool::new(false);
 static OPEN: AtomicBool = AtomicBool::new(false);
 // Also reconcile the result of the two-pass startup migration on the first tick.
 static BINDINGS_CHANGED: AtomicBool = AtomicBool::new(true);
@@ -214,7 +221,7 @@ impl Row {
 #[derive(Default)]
 struct State {
     last_check: Option<Instant>,
-    warning: Option<String>,
+    warning: Option<Arc<str>>,
     esc_down: bool,
     left_down: bool,
     tab: usize,
@@ -332,6 +339,7 @@ pub struct Menu {
     language: Language,
     toggle_id: ActionId,
     state: Mutex<State>,
+    canvas: Mutex<canvas::Canvas>,
 }
 
 impl Menu {
@@ -355,6 +363,7 @@ impl Menu {
             language,
             toggle_id,
             state: Mutex::default(),
+            canvas: Mutex::default(),
         }
     }
 
@@ -362,8 +371,22 @@ impl Menu {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    pub fn close(host: Host) {
+    fn canvas(&self) -> MutexGuard<'_, canvas::Canvas> {
+        self.canvas.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn load_fonts(&mut self, host: Host) {
+        self.canvas().fonts = fonts::Fonts::load(self.language, |level, msg| host.log(level, msg));
+    }
+
+    pub fn shutdown(&self, host: Host) {
+        Self::close(host);
+        self.canvas().release(host);
+    }
+
+    fn close(host: Host) {
         if OPEN.swap(false, Ordering::AcqRel) {
+            DISCARD_CANVAS.store(true, Ordering::Release);
             host.input().set_cursor_visible(false);
             host.input().focus(false);
         }
@@ -435,32 +458,22 @@ impl Menu {
             drop(state);
             let menu = host.actions_ext().get_binding(self.toggle_id).map(|(key, _)| key);
             let warning = crate::conflicts::warning(host, menu, self.language);
-            self.state().warning = warning;
+            self.state().warning = warning.map(Arc::from);
         }
     }
 }
 
 // Logical pixels. Drawing and hit testing use the same transform and row boundaries.
-const WIDTH: f32 = 960.0;
-const HEADER: f32 = 122.0;
+const WIDTH: f32 = 1160.0;
+const HEADER: f32 = 132.0;
 const ROW: f32 = 46.0;
 const VISIBLE: usize = 14;
 const FOOTER: f32 = HEADER + ROW * VISIBLE as f32;
-const HEIGHT: f32 = FOOTER + 122.0;
-const PREV: f32 = 588.0;
-const NEXT: f32 = 882.0;
+const HEIGHT: f32 = FOOTER + 150.0;
+const PREV: f32 = WIDTH - 420.0;
+const NEXT: f32 = WIDTH - 84.0;
 const BUTTON: f32 = 42.0;
-const CENTER: f32 = WIDTH * 0.6;
-const TITLE: &str = concat!("VISF-PengVIn v", env!("CARGO_PKG_VERSION"));
-
-type Color = [f32; 4];
-const TEXT: Color = [0.94, 0.96, 1.0, 1.0];
-const MUTED: Color = [0.71, 0.77, 0.84, 1.0];
-const ACCENT: Color = [0.32, 0.9, 0.78, 1.0];
-const WARNING: Color = [1.0, 0.72, 0.32, 1.0];
-const HOVER: Color = [0.10, 0.21, 0.24, 1.0];
-const EDGE: Color = [0.22, 0.29, 0.37, 1.0];
-const PANEL: Color = [0.045, 0.063, 0.09, 0.99];
+const CENTER: f32 = WIDTH / 2.0;
 
 type Point = (f32, f32);
 
@@ -523,6 +536,17 @@ impl Rect {
         (self.x + self.w / 2.0, self.y + self.h / 2.0)
     }
 
+    // Snap both edges, including shared edges, exactly as the rasterizer does.
+    fn scaled(self, scale: f32) -> Self {
+        let x = (self.x * scale).round();
+        let y = (self.y * scale).round();
+        Self::new(
+            x, y,
+            ((self.x + self.w) * scale).round() - x,
+            ((self.y + self.h) * scale).round() - y,
+        )
+    }
+
     fn contains(self, (x, y): Point) -> bool {
         (self.x..self.x + self.w).contains(&x) && (self.y..self.y + self.h).contains(&y)
     }
@@ -548,16 +572,16 @@ struct Layout {
 fn layout(width: f32, height: f32) -> Layout {
     let scale = (width / (WIDTH + 48.0))
         .min(height / (HEIGHT + 56.0))
-        .min((height / 1080.0).max(0.9));
-    let panel = Rect::new(
-        (width - WIDTH * scale) / 2.0,
-        (height - HEIGHT * scale) / 2.0,
-        WIDTH * scale,
-        HEIGHT * scale,
-    );
-    let stride = (WIDTH - 32.0) / TAB_COUNT as f32;
-    let tabs =
-        std::array::from_fn(|i| Rect::new(20.0 + i as f32 * stride, 70.0, stride - 8.0, 40.0));
+        // At most 3480 x 2778 RGBA8 (~37 MiB), even on an 8K output.
+        .min((height / 1080.0).clamp(0.9, 3.0));
+    let mut panel = Rect::new(0.0, 0.0, WIDTH, HEIGHT).scaled(scale);
+    panel.x = ((width - panel.w) / 2.0).round();
+    panel.y = ((height - panel.h) / 2.0).round();
+    let stride = 284.0;
+    let tabs = std::array::from_fn(|i| {
+        let x = CENTER + (i as f32 - TAB_COUNT as f32 / 2.0) * stride;
+        Rect::new(x + 4.0, 76.0, stride - 8.0, 44.0)
+    });
     let rows = std::array::from_fn(|i| {
         let bounds = Rect::new(16.0, HEADER + i as f32 * ROW, WIDTH - 40.0, ROW);
         let y = bounds.center().1;
@@ -606,13 +630,10 @@ enum Hit {
 
 impl Layout {
     fn pixels(&self, r: Rect) -> Rect {
-        let s = self.scale;
-        Rect::new(
-            self.panel.x + r.x * s,
-            self.panel.y + r.y * s,
-            r.w * s,
-            r.h * s,
-        )
+        let mut px = r.scaled(self.scale);
+        px.x += self.panel.x;
+        px.y += self.panel.y;
+        px
     }
 
     fn hit(&self, pos: Option<Point>, indices: &[usize], rows: &[Row]) -> Option<Hit> {
@@ -643,145 +664,8 @@ impl Layout {
     }
 }
 
-struct Panel<'a> {
-    surface: &'a Overlay,
-    layout: &'a Layout,
-    font: f32,
-}
-
-impl Panel<'_> {
-    fn rect(&self, x: f32, y: f32, w: f32, h: f32, color: Color, radius: f32) {
-        self.fill(Rect::new(x, y, w, h), color, radius);
-    }
-
-    fn fill(&self, rect: Rect, color: Color, radius: f32) {
-        let r = self.layout.pixels(rect);
-        self.surface
-            .rect(r.x, r.y, r.w, r.h, color, radius * self.layout.scale);
-    }
-
-    // Center text vertically and shrink long localized labels within their column.
-    #[allow(clippy::too_many_arguments)]
-    fn text(&self, x: f32, y: f32, width: f32, text: &str, size: f32, color: Color, align: i32) {
-        let l = self.layout;
-        let mut scale = self.font * size / 19.0;
-        let (w, mut h) = self.surface.measure(text, scale);
-        if w > width * l.scale {
-            scale *= width * l.scale / w;
-            h = self.surface.measure(text, scale).1;
-        }
-        self.surface.text(
-            l.panel.x + x * l.scale,
-            l.panel.y + y * l.scale - h / 2.0,
-            text,
-            scale,
-            color,
-            align,
-        );
-    }
-
-    fn help(&self, (label, mut help): (&str, &str), lines: usize) {
-        let width = WIDTH - 72.0;
-        self.text(36.0, FOOTER + 24.0, width, label, 18.0, ACCENT, 0);
-        let fits = |s: &str| {
-            self.surface.measure(s, self.font * 17.0 / 19.0).0 <= width * self.layout.scale
-        };
-        for i in 0..lines {
-            if help.is_empty() {
-                break;
-            }
-            let (line, rest) = split_line(help, fits);
-            let y = FOOTER + 50.0 + i as f32 * 23.0;
-            if i + 1 == lines && !rest.is_empty() {
-                self.text(36.0, y, width, &format!("{line}..."), 17.0, MUTED, 0);
-            } else {
-                self.text(36.0, y, width, line, 17.0, MUTED, 0);
-            }
-            help = rest;
-        }
-    }
-
-    fn tabs(&self, titles: &[&str; TAB_COUNT], active: usize, hover: Option<Hit>) {
-        for (i, &rect) in self.layout.tabs.iter().enumerate() {
-            let (bg, fg) = if i == active {
-                (ACCENT, PANEL)
-            } else if hover == Some(Hit::Tab(i)) {
-                (HOVER, ACCENT)
-            } else {
-                (EDGE, TEXT)
-            };
-            self.fill(rect, bg, 6.0);
-            let (x, y) = rect.center();
-            self.text(x, y, rect.w - 24.0, titles[i], 18.0, fg, 1);
-        }
-    }
-
-    fn row(&self, cfg: &Config, row: &Row, r: &RowLayout, hover: Option<Part>) {
-        let y = r.bounds.center().1;
-        if hover.is_some() {
-            self.fill(r.bounds, HOVER, 6.0);
-            self.rect(r.bounds.x, y - 14.0, 3.0, 28.0, ACCENT, 1.5);
-        }
-        let (label, _) = row.text();
-        if let Row::Switch(id, _) = row {
-            let track = r.switch;
-            self.text(36.0, y, track.x - 54.0, label, 19.0, TEXT, 0);
-            let on = cfg.get_bool(*id);
-            self.fill(track, if on { ACCENT } else { EDGE }, track.h / 2.0);
-            let x = if on {
-                track.x + track.w - 23.0
-            } else {
-                track.x + 3.0
-            };
-            self.rect(x, y - 10.0, 20.0, 20.0, if on { PANEL } else { TEXT }, 10.0);
-            return;
-        }
-
-        self.text(36.0, y, r.prev.x - 54.0, label, 19.0, TEXT, 0);
-        let slider = matches!(row, Row::Slider(..));
-        for (rect, part, symbol) in [
-            (r.prev, Part::Prev, if slider { "-" } else { "<" }),
-            (r.next, Part::Next, if slider { "+" } else { ">" }),
-        ] {
-            let hot = hover == Some(part);
-            self.fill(rect, if hot { ACCENT } else { EDGE }, 6.0);
-            self.text(
-                rect.center().0,
-                y,
-                rect.w,
-                symbol,
-                21.0,
-                if hot { PANEL } else { TEXT },
-                1,
-            );
-        }
-        let center = r.value.center().0;
-
-        let value = match row {
-            Row::Choice(id, _, labels) => labels
-                .get(cfg.get_choice(*id) as usize)
-                .map_or("?", String::as_str),
-            Row::Language(id, _) => {
-                Language::from_index(cfg.get_choice(*id))
-                    .catalog()
-                    .language_name
-            }
-            Row::Slider(id, e) => {
-                let v = slider_percent(e, cfg.get_int(*id));
-                let fraction = (v - e.min) as f32 / (e.max - e.min) as f32;
-                self.rect(center - 100.0, y + 12.0, 200.0, 3.0, EDGE, 1.5);
-                self.rect(center - 100.0, y + 12.0, 200.0 * fraction, 3.0, ACCENT, 1.5);
-                self.text(center, y - 3.0, 180.0, &format!("{v}%"), 18.0, TEXT, 1);
-                return;
-            }
-            Row::Switch(..) => unreachable!(),
-        };
-        self.text(center, y, r.value.w - 16.0, value, 18.0, ACCENT, 1);
-    }
-}
-
 // Split at a word boundary when possible, and still wrap unspaced CJK text.
-fn split_line(text: &str, fits: impl Fn(&str) -> bool) -> (&str, &str) {
+fn split_line(text: &str, mut fits: impl FnMut(&str) -> bool) -> (&str, &str) {
     if text.is_empty() || fits(text) {
         return (text, "");
     }
@@ -808,14 +692,22 @@ fn split_line(text: &str, fits: impl Fn(&str) -> bool) -> (&str, &str) {
 
 impl Menu {
     pub fn draw(&self, host: Host, surface: &Overlay) {
+        if DISCARD_CANVAS.swap(false, Ordering::AcqRel) {
+            self.canvas().destroy(surface);
+        }
         // Esc can arrive before the first overlay after a press. Resolve it without repainting.
-        if (!is_open() && self.state().pending.is_empty())
-            || surface.width <= 0.0
-            || surface.height <= 0.0
-        {
+        if !is_open() && self.state().pending.is_empty() {
             return;
         }
         let l = layout(surface.width, surface.height);
+        if !surface.width.is_finite()
+            || !surface.height.is_finite()
+            || l.panel.w < 1.0
+            || l.panel.h < 1.0
+        {
+            self.canvas().destroy(surface);
+            return;
+        }
         let pos = Pointer::read(host).pixels(&l);
         let mut state = self.state();
         let (view, hover, clicks) = state.frame(self, &l, pos);
@@ -835,95 +727,10 @@ impl Menu {
         if !is_open() {
             return;
         }
-        let View {
-            tab,
-            first,
-            count,
-            indices,
-        } = view;
-        let end = first + indices.len();
-        let s = l.scale;
-        let panel = Panel {
-            surface,
-            layout: &l,
-            font: surface.text_scale(19.0 * s / surface.height),
-        };
-        surface.rect(
-            0.0,
-            0.0,
-            surface.width,
-            surface.height,
-            [0.0, 0.0, 0.02, 0.48],
-            0.0,
-        );
-        let p = l.panel;
-        surface.rect(p.x, p.y, p.w, p.h, PANEL, 14.0 * s);
-        surface.outline(p.x, p.y, p.w, p.h, EDGE, 14.0 * s, 1.5 * s);
-        surface.push_clip(p.x, p.y, p.w, p.h);
-        let pose_hook_failed = POSE_HOOK_BYTES_DIFFER.load(Ordering::Acquire);
-        let title_y = if pose_hook_failed { 26.0 } else { 38.0 };
-        panel.rect(24.0, title_y - 14.0, 4.0, 28.0, ACCENT, 2.0);
-        panel.text(42.0, title_y, 450.0, TITLE, 26.0, TEXT, 0);
-        panel.text(
-            CENTER,
-            title_y,
-            160.0,
-            &format!("{}-{} / {}", (first + 1).min(count), end, count),
-            17.0,
-            MUTED,
-            1,
-        );
-        let binding = host.actions_ext().format_binding(self.toggle_id);
-        let hint = binding.map_or_else(|| "Esc".to_owned(), |key| format!("{key} / Esc"));
-        panel.text(924.0, title_y, 260.0, &hint, 17.0, ACCENT, 2);
-        if pose_hook_failed {
-            panel.text(
-                24.0,
-                55.0,
-                WIDTH - 48.0,
-                "PoseAndUpdateFused (+0x4da5740): HOOK_BYTES_DIFFER (2). Disable Kerosene and restart.",
-                17.0,
-                WARNING,
-                0,
-            );
-        }
-        panel.tabs(&self.titles, tab, hover);
-        panel.rect(16.0, HEADER - 3.0, WIDTH - 32.0, 1.0, EDGE, 0.0);
-        let cfg = host.config();
-        for (r, &index) in l.rows.iter().zip(indices) {
-            let part = match hover {
-                Some(Hit::Row(i, part)) if i == index => Some(part),
-                _ => None,
-            };
-            panel.row(&cfg, &self.rows[index], r, part);
-        }
-
-        if count > VISIBLE {
-            let track = FOOTER - HEADER;
-            let unit = track / count as f32;
-            panel.rect(WIDTH - 16.0, HEADER, 4.0, track, EDGE, 2.0);
-            panel.rect(
-                WIDTH - 16.0,
-                HEADER + unit * first as f32,
-                4.0,
-                unit * VISIBLE as f32,
-                ACCENT,
-                2.0,
-            );
-        }
-        panel.rect(16.0, FOOTER + 3.0, WIDTH - 32.0, 1.0, EDGE, 0.0);
-        let help = match hover {
-            Some(Hit::Row(i, _)) => Some(i),
-            _ if tab == 1 => None,
-            _ => indices.first().copied(),
-        };
-        if let Some(i) = help {
-            panel.help(self.rows[i].text(), if warning.is_some() { 2 } else { 3 });
-        }
-        if let Some(text) = warning {
-            panel.text(36.0, FOOTER + 100.0, WIDTH - 72.0, &text, 17.0, WARNING, 0);
-        }
-        surface.pop_clip();
+        let frame = canvas::Frame::read(self, host, &view, hover, warning);
+        self.canvas().draw(surface, self, &l, &view, frame, || {
+            host.actions_ext().format_binding(self.toggle_id)
+        });
     }
 }
 
@@ -946,7 +753,7 @@ mod tests {
         assert_eq!(state.key(ESC, true, false), Pass);
     }
 
-    const SWITCH: SwitchEntry = SwitchEntry {
+    pub(super) const SWITCH: SwitchEntry = SwitchEntry {
         group: "",
         key: "intimacy.enabled",
         label: "",
@@ -957,7 +764,7 @@ mod tests {
         },
     };
 
-    const SLIDER: Slider = Slider {
+    pub(super) const SLIDER: Slider = Slider {
         key: "intimacy.breast_physics",
         label: "",
         help: "",
