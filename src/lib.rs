@@ -70,7 +70,7 @@ fn legacy_config_switches_migrate_to_slider_percentages() {
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock, RwLock};
 
 use bbc_mods::host::PadSnapshot;
@@ -115,6 +115,7 @@ fn detach_host() -> Option<Host> {
     HOST.write().unwrap_or_else(|e| e.into_inner()).take()
 }
 
+static POSE_HOOK_BYTES_DIFFER: AtomicBool = AtomicBool::new(false);
 static DETOUR_HANDLES: OnceLock<Mutex<Vec<u64>>> = OnceLock::new();
 static MIRRORED_SWITCHES: OnceLock<Vec<SwitchEntry>> = OnceLock::new();
 static MIRRORED_CHOICES: OnceLock<Vec<ChoiceEntry>> = OnceLock::new();
@@ -445,6 +446,9 @@ fn detour_shim(
         hook_err_name(code)
     );
     if code == HOOK_BYTES_DIFFER {
+        if target.checked_sub(host.title_base()) == Some(0x04DA_5740) {
+            POSE_HOOK_BYTES_DIFFER.store(true, Ordering::Release);
+        }
         let n = entry.len().min(16);
         let mut found = [0u8; 16];
         if host.memory().read(target, &mut found[..n]) {
@@ -844,6 +848,7 @@ impl NativeMod for VisfPengvinMod {
         let strangers_art = portrait_probe::start_normal(host);
         let portrait_probe = portrait_probe::start(host);
         intimacy::set_strangers_capture(portrait_capture::capture);
+        POSE_HOOK_BYTES_DIFFER.store(false, Ordering::Release);
         intimacy::install(base);
         let menu = mirror_switches_to_pengvin_config(host, language, language_id);
         host.log(LogLevel::Info, "visf-pengvin: intimacy::install finished");

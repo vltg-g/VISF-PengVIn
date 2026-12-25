@@ -1808,7 +1808,7 @@ pub fn verify_all_entries(b: usize) -> Result<(), String> {
     }
     for (name, rva, kind, dest) in external_detours {
         tracing::info!(
-            "intimacy: {name} (+{rva:#x}) already externally detoured ({kind} -> {dest:#x}); will chain cleanly"
+            "intimacy: {name} (+{rva:#x}) already externally detoured ({kind} -> {dest:#x})"
         );
     }
     SPEECH_API_VERIFIED.store(true, Ordering::Release);

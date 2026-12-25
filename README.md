@@ -4,7 +4,13 @@
 
 > [!IMPORTANT]
 > 
-> **Target Runtime & Compatibility Warning:** This port targets **PengVIn** `0.3.2` **(stable)** with native mod ABI `1.8`. Unstable nightly builds are not supported (they can cause frozen/stacked characters without animation). Running VISF alongside other mods may cause bugs or hook conflicts — if you hit `HOOK_BYTES_DIFFER` on `crSkeleton::PoseAndUpdateFused` or unexpected behavior, disable other mods (`VISE`, `ViceHook`, `Kerosene`, `Villain Wear`) in **PengVIn Launcher → Mods** and test VISF standalone.
+> **Target Runtime & Compatibility Warning:** This port targets **PengVIn** `0.3.2` **(stable)** with native mod ABI `1.8`. Unstable nightly builds are not supported (they can cause frozen/stacked characters without animation). Running VISF alongside other mods may cause bugs or hook conflicts — if you hit `HOOK_BYTES_DIFFER (2)` on `crSkeleton::PoseAndUpdateFused` (`+0x04DA5740`), disable Kerosene or other mods that raw-patch this address in **PengVIn Launcher → Mods** and restart the game.
+>
+> **Mod Compatibility on PengVIn `0.3.2` (stable):**
+> - **Villain Wear `v0.2.3-hotfix` — OK:** Chains through `DetoursApi`. Known minor issue: Lucia's body can reset as an NPC with `auto_undress` / `F9`.
+> - **ViceHook `0.29.2` — OK:** `46/46` hooks placed; only an `F4` keybind conflict.
+> - **VISE `0.9.7-pengvin.11` — OK:** `46/46` hooks placed; UI and phone work. `vise.anim.pose` is untested with the VISF plugin active.
+> - **Kerosene `0.14.5-alpha-pengvin.3` — Conflict:** `bodyshape` raw-patches `0x144da5740` with `FF 25`, causing `HOOK_BYTES_DIFFER (2)` (`45/46` hooks placed). Scenes cannot start. Keybind conflicts: `F4`, `F6`–`F9`, `+`.
 >
 > **No Support for Third-Party Mods or Upstream Issues:** Do not open Linux/PengVIn issues in the upstream repository. We also do not provide support or compatibility for other mods or external frameworks/loaders.
 

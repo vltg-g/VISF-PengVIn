@@ -9,7 +9,8 @@ use pengvin_mod::overlay::Overlay;
 use pengvin_mod::{Host, LogLevel};
 
 use crate::{
-    ChoiceEntry, Language, Slider, SwitchEntry, is_keybind_choice, is_layout_choice, slider_percent,
+    ChoiceEntry, Language, POSE_HOOK_BYTES_DIFFER, Slider, SwitchEntry, is_keybind_choice,
+    is_layout_choice, slider_percent,
 };
 
 const F4: u8 = 0x73;
@@ -428,6 +429,7 @@ type Color = [f32; 4];
 const TEXT: Color = [0.94, 0.96, 1.0, 1.0];
 const MUTED: Color = [0.71, 0.77, 0.84, 1.0];
 const ACCENT: Color = [0.32, 0.9, 0.78, 1.0];
+const WARNING: Color = [1.0, 0.72, 0.32, 1.0];
 const HOVER: Color = [0.10, 0.21, 0.24, 1.0];
 const EDGE: Color = [0.22, 0.29, 0.37, 1.0];
 const PANEL: Color = [0.045, 0.063, 0.09, 0.99];
@@ -828,18 +830,31 @@ impl Menu {
         surface.rect(p.x, p.y, p.w, p.h, PANEL, 14.0 * s);
         surface.outline(p.x, p.y, p.w, p.h, EDGE, 14.0 * s, 1.5 * s);
         surface.push_clip(p.x, p.y, p.w, p.h);
-        panel.rect(24.0, 24.0, 4.0, 28.0, ACCENT, 2.0);
-        panel.text(42.0, 38.0, 510.0, TITLE, 26.0, TEXT, 0);
+        let pose_hook_failed = POSE_HOOK_BYTES_DIFFER.load(Ordering::Acquire);
+        let title_y = if pose_hook_failed { 26.0 } else { 38.0 };
+        panel.rect(24.0, title_y - 14.0, 4.0, 28.0, ACCENT, 2.0);
+        panel.text(42.0, title_y, 510.0, TITLE, 26.0, TEXT, 0);
         panel.text(
             CENTER,
-            38.0,
+            title_y,
             160.0,
             &format!("{}-{} / {}", (first + 1).min(count), end, count),
             17.0,
             MUTED,
             1,
         );
-        panel.text(924.0, 38.0, 104.0, "F4 / Esc", 17.0, ACCENT, 2);
+        panel.text(924.0, title_y, 104.0, "F4 / Esc", 17.0, ACCENT, 2);
+        if pose_hook_failed {
+            panel.text(
+                24.0,
+                55.0,
+                WIDTH - 48.0,
+                "PoseAndUpdateFused (+0x4da5740): HOOK_BYTES_DIFFER (2). Disable Kerosene and restart.",
+                17.0,
+                WARNING,
+                0,
+            );
+        }
         panel.tabs(&self.titles, tab, hover);
         panel.rect(16.0, HEADER - 3.0, WIDTH - 32.0, 1.0, EDGE, 0.0);
         let cfg = host.config();

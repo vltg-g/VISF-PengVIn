@@ -950,8 +950,8 @@ fn start_scene(
         native_ui::dismiss_kitchen_choice_modal();
         undress::request_toast(
             tr().scene_intimacy,
-            "Could not start scene: skeleton hooks missing. Use PengVIn 0.3.2 (stable) and \
-             disable conflicting mods (VISE, ViceHook, Kerosene, Villain Wear).",
+            "Could not start scene: skeleton hooks missing. On PengVIn 0.3.2 (stable), \
+             disable Kerosene or other mods that raw-patch +0x04DA5740, then restart.",
             6.0,
         );
         return false;
