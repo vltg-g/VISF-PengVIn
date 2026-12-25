@@ -1,5 +1,44 @@
 //! All coordinates except the upload slices and glyph masks are logical panel pixels.
-use super::{HEADER, HEIGHT, Layout, ROW, Rect, VISIBLE, fonts::Fonts};
+use super::{HEADER, HEIGHT, Layout, Overlay, ROW, Rect, VISIBLE, fonts::Fonts};
+use std::borrow::Cow;
+
+const MIN_TEXT_SIZE: f32 = 15.;
+
+fn fit<'a>(
+    text: &'a str,
+    mut px: u16,
+    min_px: u16,
+    limit: f32,
+    ellipsis: &str,
+    mut measure: impl FnMut(&str, u16) -> f32,
+) -> (Cow<'a, str>, u16, f32) {
+    let mut width = measure(text, px);
+    if width > limit {
+        px = ((px as f32 * limit / width).floor() as u16).max(min_px);
+        width = measure(text, px);
+    }
+    if width <= limit {
+        return (Cow::Borrowed(text), px, width);
+    }
+    let suffix = measure(ellipsis, px);
+    if suffix > limit {
+        return (Cow::Borrowed(""), px, 0.);
+    }
+    let mut lo = 0;
+    let mut hi = text.len();
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        if measure(&text[..text.floor_char_boundary(mid)], px) + suffix <= limit {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    let prefix = text[..text.floor_char_boundary(lo)].trim_end();
+    let shortened = format!("{prefix}{ellipsis}");
+    let width = measure(&shortened, px);
+    (Cow::Owned(shortened), px, width)
+}
 
 pub(super) type Color = [u8; 4];
 pub(super) enum Align {
@@ -11,7 +50,8 @@ pub(super) enum Align {
 pub(super) struct Panel<'a> {
     pub layout: &'a Layout,
     rgba: &'a mut [u8],
-    pub fonts: &'a mut Fonts,
+    fonts: &'a mut Fonts,
+    overlay: Option<(&'a Overlay, f32)>,
     width: usize,
     clip: std::ops::Range<usize>,
 }
@@ -35,9 +75,17 @@ impl<'a> Panel<'a> {
             layout,
             rgba,
             fonts,
+            overlay: None,
             width: layout.panel.w as usize,
             clip: 0..layout.panel.h as usize,
         }
+    }
+
+    pub fn overlay(layout: &'a Layout, surface: &'a Overlay, fonts: &'a mut Fonts) -> Self {
+        let mut panel = Self::new(layout, &mut [], fonts);
+        let scale = surface.text_scale(19. * layout.scale / surface.height);
+        panel.overlay = Some((surface, scale / (19. * layout.scale)));
+        panel
     }
 
     pub fn edge(&self, band: usize) -> u32 {
@@ -55,6 +103,18 @@ impl<'a> Panel<'a> {
 
     pub fn band(&mut self, i: usize, color: Color) {
         self.clip = self.edge(i) as usize..self.edge(i + 1) as usize;
+        if let Some((surface, _)) = self.overlay {
+            let p = self.layout.panel;
+            surface.rect(
+                p.x,
+                p.y + self.clip.start as f32,
+                p.w,
+                self.clip.len() as f32,
+                color.map(|c| c as f32 / 255.),
+                0.,
+            );
+            return;
+        }
         let stride = self.width * 4;
         let pixels = &mut self.rgba[self.clip.start * stride..self.clip.end * stride];
         pixels.as_chunks_mut::<4>().0.fill(color);
@@ -65,6 +125,20 @@ impl<'a> Panel<'a> {
         let radius = (radius * self.layout.scale).min(r.w / 2.).min(r.h / 2.);
         let top = self.clip.start.max(r.y as usize);
         let bottom = self.clip.end.min((r.y + r.h) as usize);
+        if let Some((surface, _)) = self.overlay {
+            if top < bottom {
+                let p = self.layout.panel;
+                surface.rect(
+                    p.x + r.x,
+                    p.y + top as f32,
+                    r.w,
+                    (bottom - top) as f32,
+                    color.map(|c| c as f32 / 255.),
+                    radius,
+                );
+            }
+            return;
+        }
         for y in top..bottom {
             let dy = (y as f32 + 0.5 - r.center().1).abs() - (r.h / 2. - radius);
             let inset = if dy > 0. {
@@ -98,19 +172,45 @@ impl<'a> Panel<'a> {
         (size * self.layout.scale).round().max(1.) as u16
     }
 
+    pub fn width(&mut self, text: &str, px: u16) -> f32 {
+        if let Some((surface, scale)) = self.overlay {
+            surface.measure(&crate::ascii(text), scale * px as f32).0
+        } else {
+            self.fonts.width(text, px)
+        }
+    }
+
     pub fn text(&mut self, area: Rect, text: &str, size: f32, color: Color, align: Align) {
         let area = area.scaled(self.layout.scale);
-        let mut px = self.px(size);
-        let mut width = self.fonts.width(text, px);
-        if width > area.w {
-            px = ((px as f32 * area.w / width).floor() as u16).max(1);
-            width = self.fonts.width(text, px);
-        }
+        let px = self.px(size);
+        let min_px = self.px(MIN_TEXT_SIZE).min(px);
+        let (text, ellipsis) = if self.overlay.is_some() {
+            (crate::ascii(text), "...")
+        } else {
+            (Cow::Borrowed(text), "…")
+        };
+        let (text, px, width) = fit(&text, px, min_px, area.w, ellipsis, |s, px| {
+            self.width(s, px)
+        });
         let mut pen = match align {
             Align::Left => area.x,
             Align::Center => area.center().0 - width / 2.,
             Align::Right => area.x + area.w - width,
         };
+        if let Some((surface, scale)) = self.overlay {
+            let p = self.layout.panel;
+            let scale = scale * px as f32;
+            let height = surface.measure(&text, scale).1;
+            surface.text(
+                p.x + pen,
+                p.y + area.center().1 - height / 2.,
+                &text,
+                scale,
+                color.map(|c| c as f32 / 255.),
+                0,
+            );
+            return;
+        }
         let baseline = (area.center().1 + 0.36 * px as f32).round() as i32;
         for c in text.chars() {
             let glyph = self.fonts.glyph(c, px);
@@ -133,5 +233,22 @@ impl<'a> Panel<'a> {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_values_keep_a_readable_size_and_a_complete_unicode_suffix() {
+        let width = |s: &str, px: u16| s.chars().count() as f32 * px as f32;
+        let (s, px, w) = fit("Łódź長い名前", 18, 15, 75., "…", width);
+        assert_eq!((s.as_ref(), px, w), ("Łódź…", 15, 75.));
+        let (s, px, w) = fit("short", 18, 15, 85., "…", width);
+        assert_eq!((s.as_ref(), px, w), ("short", 17, 85.));
+        let (s, px, w) = fit("abcdef", 18, 15, 75., "...", width);
+        assert_eq!((s.as_ref(), px, w), ("ab...", 15, 75.));
+        assert!(fit("abc", 18, 15, 10., "…", width).0.is_empty());
     }
 }

@@ -53,6 +53,10 @@ fn fontconfig(lang: &str) -> Option<(String, u32)> {
 }
 
 impl Fonts {
+    pub fn is_empty(&self) -> bool {
+        self.faces.is_empty()
+    }
+
     pub fn load(language: Language, mut log: impl FnMut(LogLevel, &str)) -> Self {
         // Noto Sans CJK collection order: JP, KR, SC, TC, HK.
         let index = match language {
@@ -97,7 +101,7 @@ impl Fonts {
         if fonts.faces.is_empty() {
             log(
                 LogLevel::Warn,
-                "VISF menu: no usable fonts, install Noto Sans and Noto Sans CJK",
+                "VISF menu: no usable fonts, using ASCII Overlay text. Install Noto Sans and Noto Sans CJK",
             );
         } else if !"ą字あ한简體".chars().all(|c| fonts.face(c).is_some()) {
             log(

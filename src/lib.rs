@@ -1,4 +1,5 @@
 mod conflicts;
+mod keys;
 mod language;
 mod menu;
 mod portrait_capture;
@@ -6,11 +7,27 @@ mod portrait_probe;
 use language::Language;
 use menu::{Menu, Row};
 
+// Only the host's built-in UI font needs transliteration. Keep the canvas and catalog Unicode.
+fn ascii(text: &str) -> std::borrow::Cow<'_, str> {
+    deunicode::deunicode_with_tofu_cow(text, "-")
+}
+
 // Changing the choice takes effect next launch. Never reinstall hooks here.
 unsafe extern "C" fn language_changed(_: usize, _: u32, index: u32) {
     if let Some(host) = active_host() {
-        host.toast(Language::from_index(index).catalog().restart_notice, 4000);
+        let notice = Language::from_index(index).catalog().restart_notice;
+        host.toast(&ascii(notice), 4000);
     }
+}
+
+#[test]
+fn language_toast_uses_ascii_without_changing_the_catalog() {
+    let notice = Language::Polish.catalog().restart_notice;
+    assert_eq!(
+        ascii(notice),
+        "VISF: uruchom gre ponownie, zeby wlaczyc jezyk polski."
+    );
+    assert!(notice.contains("włączyć"));
 }
 
 #[test]
@@ -577,7 +594,6 @@ fn mirror_switches_to_pengvin_config(
     host: Host,
     language: Language,
     language_id: ConfigId,
-    toggle_id: pengvin_mod::actions::ActionId,
 ) -> Menu {
     const VOCAL_INTENSITY_KEY: &str = "intimacy.vocal_intensity";
 
@@ -763,7 +779,8 @@ fn mirror_switches_to_pengvin_config(
             "visf-pengvin: mirrored {count} setting(s) into PengVIn config and VISF settings menu (applied={applied} value(s), keybinds={keys_applied}, intimacy.enabled={enabled_now:?})"
         ),
     );
-    Menu::new(toggle_id, rows)
+    rows.push(Row::MenuKey(language));
+    Menu::new(keys::load(host), rows)
 }
 
 fn register_ttdb_overlays(host: Host) {
@@ -853,14 +870,13 @@ impl NativeMod for VisfPengvinMod {
         let (language, language_id) = language::register(host, language_changed)
             .ok_or_else(|| "VISF: could not register intimacy.language".to_owned())?;
         host.log(LogLevel::Info, &format!("VISF active language: {language:?}"));
-        let toggle_id = menu::register_toggle(host)?;
         intimacy::set_language(language);
         let strangers_art = portrait_probe::start_normal(host);
         let portrait_probe = portrait_probe::start(host);
         intimacy::set_strangers_capture(portrait_capture::capture);
         POSE_HOOK_BYTES_DIFFER.store(false, Ordering::Release);
         intimacy::install(base);
-        let mut menu = mirror_switches_to_pengvin_config(host, language, language_id, toggle_id);
+        let mut menu = mirror_switches_to_pengvin_config(host, language, language_id);
         menu.load_fonts(host);
         host.log(LogLevel::Info, "visf-pengvin: intimacy::install finished");
 
@@ -880,8 +896,8 @@ impl NativeMod for VisfPengvinMod {
         }
     }
 
-    fn on_key(&self, vk: u8, down: bool, _repeats: u16, _modifiers: u8) -> bool {
-        active_host().is_some_and(|host| self.menu.on_key(*host, vk, down))
+    fn on_key(&self, vk: u8, down: bool, repeats: u16, modifiers: u8) -> bool {
+        active_host().is_some_and(|host| self.menu.on_key(*host, vk, down, repeats, modifiers))
     }
 
     fn on_mouse(&self, buttons: u8, dx: i32, dy: i32, wheel: i32) -> bool {

@@ -18,6 +18,18 @@ const INSET: Color = [20, 32, 46, 255];
 const POSE_WARNING: &str =
     "PoseAndUpdateFused (+0x4da5740): HOOK_BYTES_DIFFER (2). Disable Kerosene and restart.";
 
+impl Row {
+    fn value_label(&self, value: i64) -> Option<&str> {
+        match self {
+            Self::Choice(_, _, labels) => {
+                Some(labels.get(value as usize).map_or("—", String::as_str))
+            }
+            Self::Language(..) => Some(Language::from_index(value as u32).catalog().language_name),
+            _ => None,
+        }
+    }
+}
+
 impl Panel<'_> {
     fn frame_edges(&mut self) {
         for x in [0., WIDTH - 1.] {
@@ -25,13 +37,7 @@ impl Panel<'_> {
         }
     }
 
-    pub fn header(
-        &mut self,
-        menu: &Menu,
-        view: &View,
-        hover: Option<usize>,
-        binding: Option<&str>,
-    ) {
+    pub fn header(&mut self, menu: &Menu, view: &View, hover: Option<usize>, binding: &str) {
         self.band(0, PANEL);
         // Subtle slate-to-teal gradient and three diagonal facets.
         for y in 0..64 {
@@ -66,7 +72,7 @@ impl Panel<'_> {
             MUTED,
             Left,
         );
-        let hint = binding.map_or_else(|| "Esc".to_owned(), |key| format!("{key}   /   Esc"));
+        let hint = format!("{binding} / Esc");
         self.text(
             Rect::new(WIDTH - 422., 0., 384., 64.),
             &hint,
@@ -102,7 +108,14 @@ impl Panel<'_> {
         self.frame_edges();
     }
 
-    pub fn row(&mut self, slot: usize, view: &View, row: Option<(&Row, Option<Part>)>, value: i64) {
+    pub fn row(
+        &mut self,
+        slot: usize,
+        view: &View,
+        row: Option<(&Row, Option<Part>)>,
+        value: i64,
+        binding: super::KeyChord,
+    ) {
         self.band(slot + 1, PANEL);
         self.frame_edges();
         let r = &self.layout.rows[slot];
@@ -161,6 +174,30 @@ impl Panel<'_> {
             );
             return;
         }
+        if let Row::MenuKey(lang) = row {
+            let area = Rect::new(
+                r.prev.x,
+                r.value.y,
+                r.next.x + r.next.w - r.prev.x,
+                r.value.h,
+            );
+            let prompt = if value == 0 {
+                crate::keys::label(binding)
+            } else if *lang == Language::Polish {
+                "Naciśnij klawisz…".to_owned()
+            } else {
+                "Press a key…".to_owned()
+            };
+            self.fill(area, if value != 0 { ACCENT } else { BUTTON }, 6.);
+            self.text(
+                area,
+                &prompt,
+                18.,
+                if value != 0 { PANEL } else { TEXT },
+                Center,
+            );
+            return;
+        }
         let slider = matches!(row, Row::Slider(..));
         for (rect, part, symbol) in [
             (r.prev, Part::Prev, if slider { "-" } else { "<" }),
@@ -174,35 +211,30 @@ impl Panel<'_> {
             self.fill(r.value, BUTTON, 5.);
         }
         let area = Rect::new(r.value.x + 10., r.value.y, r.value.w - 20., r.value.h);
-        let label = match row {
-            Row::Choice(_, _, labels) => labels.get(value as usize).map_or("—", String::as_str),
-            Row::Language(..) => Language::from_index(value as u32).catalog().language_name,
-            Row::Slider(_, e) => {
-                let fraction = (value as i32 - e.min) as f32 / (e.max - e.min) as f32;
-                let bar = Rect::new(area.x + 8., y - 2., area.w - 88., 5.);
-                self.fill(bar, EDGE, 2.5);
-                self.fill(
-                    Rect {
-                        w: bar.w * fraction,
-                        ..bar
-                    },
-                    ACCENT,
-                    2.5,
-                );
-                self.fill(
-                    Rect::new(bar.x + bar.w * fraction - 6., y - 6., 12., 12.),
-                    ACCENT,
-                    6.,
-                );
-                self.text(area, &format!("{value}%"), 18., TEXT, Right);
-                return;
-            }
-            Row::Switch(..) => unreachable!(),
-        };
-        self.text(area, label, 18., ACCENT, Center);
+        if let Row::Slider(_, e) = row {
+            let fraction = (value as i32 - e.min) as f32 / (e.max - e.min) as f32;
+            let bar = Rect::new(area.x + 8., y - 2., area.w - 88., 5.);
+            self.fill(bar, EDGE, 2.5);
+            self.fill(
+                Rect {
+                    w: bar.w * fraction,
+                    ..bar
+                },
+                ACCENT,
+                2.5,
+            );
+            self.fill(
+                Rect::new(bar.x + bar.w * fraction - 6., y - 6., 12., 12.),
+                ACCENT,
+                6.,
+            );
+            self.text(area, &format!("{value}%"), 18., TEXT, Right);
+        } else if let Some(label) = row.value_label(value) {
+            self.text(area, label, 18., ACCENT, Center);
+        }
     }
 
-    pub fn footer(&mut self, view: &View, help: Option<(&str, &str)>, frame: &Frame) {
+    pub fn footer(&mut self, view: &View, help: Option<(&Row, i64)>, frame: &Frame) {
         self.band(VISIBLE + 1, INSET);
         self.fill(Rect::new(0., FOOTER, WIDTH, 1.), EDGE, 0.);
         let width = WIDTH - 72.;
@@ -219,7 +251,8 @@ impl Panel<'_> {
             MUTED,
             Right,
         );
-        if let Some((label, mut rest)) = help {
+        if let Some((row, value)) = help {
+            let (label, description) = row.text();
             self.text(
                 Rect::new(36., FOOTER + 8., width - 160., 28.),
                 label,
@@ -229,18 +262,23 @@ impl Panel<'_> {
             );
             let px = self.px(17.);
             let limit = width * self.layout.scale;
-            for i in 0..3 {
-                if rest.is_empty() {
-                    break;
+            // Give the unabridged selection the full width before wrapping the help.
+            let mut i = 0;
+            for (mut rest, color) in [
+                (row.value_label(value).unwrap_or(""), TEXT),
+                (description, MUTED),
+            ] {
+                while !rest.is_empty() && i < 3 {
+                    let (line, tail) = split_line(rest, |s| self.width(s, px) <= limit);
+                    let area = Rect::new(36., FOOTER + 36. + i as f32 * 21., width, 21.);
+                    if i == 2 && !tail.is_empty() {
+                        self.text(area, &format!("{line}…"), 17., color, Left);
+                    } else {
+                        self.text(area, line, 17., color, Left);
+                    }
+                    rest = tail;
+                    i += 1;
                 }
-                let (line, tail) = split_line(rest, |s| self.fonts.width(s, px) <= limit);
-                let area = Rect::new(36., FOOTER + 36. + i as f32 * 21., width, 21.);
-                if i == 2 && !tail.is_empty() {
-                    self.text(area, &format!("{line}…"), 17., MUTED, Left);
-                } else {
-                    self.text(area, line, 17., MUTED, Left);
-                }
-                rest = tail;
             }
         }
         let warnings = [

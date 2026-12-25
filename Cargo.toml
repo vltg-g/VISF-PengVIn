@@ -17,6 +17,7 @@ visf-locales = { path = "locales" }
 toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 pengvin-mod = { path = "vendor/pengvin-mod" }
 tracing = "0.1"
+deunicode = "1.6"
 
 [workspace]
 members = ["locales", "vendor/VISF-linux/mods/intimacy"]

@@ -1,5 +1,4 @@
 //! Only canvas IDs survive a pass. Never retain the borrowed Overlay or its ctx.
-use pengvin_mod::actions::PadChord;
 
 use super::{
     Arc, Hit, Host, KeyChord, Layout, Menu, Ordering, Overlay, POSE_HOOK_BYTES_DIFFER, Part, Row,
@@ -12,7 +11,7 @@ pub(super) struct Frame {
     first: usize,
     hover: Option<Hit>,
     values: [i64; VISIBLE],
-    binding: Option<(KeyChord, PadChord)>,
+    binding: KeyChord,
     pub warning: Option<Arc<str>>,
     pub pose_failed: bool,
 }
@@ -24,11 +23,14 @@ impl Frame {
         view: &View,
         hover: Option<Hit>,
         warning: Option<Arc<str>>,
+        binding: KeyChord,
+        capturing: bool,
     ) -> Self {
         let cfg = host.config();
         let mut values = [0; VISIBLE];
         for (value, &index) in values.iter_mut().zip(view.indices) {
             *value = match menu.rows[index] {
+                Row::MenuKey(_) => i64::from(capturing),
                 Row::Switch(id, _) => i64::from(cfg.get_bool(id)),
                 Row::Choice(id, ..) | Row::Language(id, _) => i64::from(cfg.get_choice(id)),
                 Row::Slider(id, e) => i64::from(slider_percent(e, cfg.get_int(id))),
@@ -40,7 +42,7 @@ impl Frame {
             hover,
             values,
             warning,
-            binding: host.actions_ext().get_binding(menu.toggle_id),
+            binding,
             pose_failed: POSE_HOOK_BYTES_DIFFER.load(Ordering::Acquire),
         }
     }
@@ -59,11 +61,40 @@ impl Frame {
         }
     }
 
-    fn help(&self, view: &View) -> Option<usize> {
-        match self.hover {
+    fn help(&self, view: &View) -> Option<(usize, i64)> {
+        let index = match self.hover {
             Some(Hit::Row(i, _)) => Some(i),
             _ if self.tab == 1 => None,
             _ => view.indices.first().copied(),
+        }?;
+        let slot = view.indices.iter().position(|&i| i == index)?;
+        Some((index, self.values[slot]))
+    }
+
+    fn paint(&self, panel: &mut Panel, menu: &Menu, view: &View, dirty: &[bool; VISIBLE + 2]) {
+        if dirty[0] {
+            panel.header(
+                menu,
+                view,
+                self.tab_hover(),
+                &crate::keys::label(self.binding),
+            );
+        }
+        for (slot, &changed) in dirty[1..=VISIBLE].iter().enumerate() {
+            if changed {
+                let row = view
+                    .indices
+                    .get(slot)
+                    .map(|&i| (&menu.rows[i], self.part(i)));
+                panel.row(slot, view, row, self.values[slot], self.binding);
+            }
+        }
+        if dirty[VISIBLE + 1] {
+            panel.footer(
+                view,
+                self.help(view).map(|(i, value)| (&menu.rows[i], value)),
+                self,
+            );
         }
     }
 
@@ -75,7 +106,9 @@ impl Frame {
         let mut bands = [false; VISIBLE + 2];
         bands[0] = old.binding != self.binding || old.tab_hover() != self.tab_hover();
         for (slot, &i) in view.indices.iter().enumerate() {
-            bands[slot + 1] = old.values[slot] != self.values[slot] || old.part(i) != self.part(i);
+            bands[slot + 1] = old.values[slot] != self.values[slot]
+                || old.part(i) != self.part(i)
+                || (self.tab == 1 && old.binding != self.binding);
         }
         bands[VISIBLE + 1] = old.warning != self.warning
             || old.pose_failed != self.pose_failed
@@ -116,15 +149,13 @@ impl Canvas {
         }
     }
 
-    pub fn draw(
-        &mut self,
-        surface: &Overlay,
-        menu: &Menu,
-        l: &Layout,
-        view: &View,
-        frame: Frame,
-        binding: impl FnOnce() -> Option<String>,
-    ) {
+    pub fn draw(&mut self, surface: &Overlay, menu: &Menu, l: &Layout, view: &View, frame: Frame) {
+        if self.fonts.is_empty() {
+            // Immediate-mode Overlay commands must be replayed even on idle frames.
+            let mut panel = Panel::overlay(l, surface, &mut self.fonts);
+            frame.paint(&mut panel, menu, view, &[true; VISIBLE + 2]);
+            return;
+        }
         let p = l.panel;
         let size = (p.w as u32, p.h as u32);
         if self.size != size || self.scale != l.scale {
@@ -145,7 +176,7 @@ impl Canvas {
                 id
             }
         };
-        let ok = self.repaint(menu, l, view, frame, binding, |y, height, bytes| {
+        let ok = self.repaint(menu, l, view, frame, |y, height, bytes| {
             if height == h {
                 surface.canvas_update(id, bytes, w * 4)
             } else {
@@ -164,7 +195,6 @@ impl Canvas {
         l: &Layout,
         view: &View,
         frame: Frame,
-        binding: impl FnOnce() -> Option<String>,
         mut upload: impl FnMut(u32, u32, &[u8]) -> bool,
     ) -> bool {
         if self.previous.as_ref() == Some(&frame) {
@@ -172,21 +202,7 @@ impl Canvas {
         }
         let dirty = frame.dirty(self.previous.as_ref(), view);
         let mut panel = Panel::new(l, &mut self.rgba, &mut self.fonts);
-        if dirty[0] {
-            panel.header(menu, view, frame.tab_hover(), binding().as_deref());
-        }
-        for (slot, &changed) in dirty[1..=VISIBLE].iter().enumerate() {
-            if changed {
-                let row = view
-                    .indices
-                    .get(slot)
-                    .map(|&i| (&menu.rows[i], frame.part(i)));
-                panel.row(slot, view, row, frame.values[slot]);
-            }
-        }
-        if dirty[VISIBLE + 1] {
-            panel.footer(view, frame.help(view).map(|i| menu.rows[i].text()), &frame);
-        }
+        frame.paint(&mut panel, menu, view, &dirty);
         // Merge adjacent dirty bands. Pass the slice starting at the first changed pixel.
         let mut start = None;
         for (i, changed) in dirty.into_iter().chain([false]).enumerate() {
@@ -221,7 +237,7 @@ mod tests {
             values: [0; VISIBLE],
             warning: None,
             pose_failed: false,
-            binding: None,
+            binding: crate::keys::DEFAULT,
         }
     }
 
@@ -248,7 +264,7 @@ mod tests {
         );
         assert_eq!(
             changed(Frame {
-                binding: Some((KeyChord::key(2), PadChord::UNBOUND)),
+                binding: KeyChord::key(b'K'),
                 ..frame()
             }),
             [0]
@@ -286,10 +302,30 @@ mod tests {
     }
 
     #[test]
+    fn changing_the_hovered_value_also_refreshes_its_footer() {
+        let view = View {
+            tab: 0,
+            first: 0,
+            count: 2,
+            indices: &[7, 3],
+        };
+        let old = Frame {
+            hover: Some(Hit::Row(3, Part::Value)),
+            ..frame()
+        };
+        let mut next = old.clone();
+        next.values[1] = 4;
+        assert_eq!(next.help(&view), Some((3, 4)));
+        let bands = next.dirty(Some(&old), &view);
+        assert!(bands[2] && bands[VISIBLE + 1]);
+        assert!(!bands[0] && !bands[1]);
+    }
+
+    #[test]
     fn partial_uploads_match_a_full_repaint_and_idle_frames_do_nothing() {
         let mut rows = vec![Row::Language(1, Language::Polish), Row::Slider(2, &SLIDER)];
         rows.extend((3..20).map(|id| Row::Switch(id, &SWITCH)));
-        let menu = Menu::new(1, rows);
+        let menu = Menu::new(crate::keys::DEFAULT, rows);
         let view = State::default().view(&menu.tabs);
         let l = layout(1280., 720.);
         let stride = l.panel.w as usize * 4;
@@ -302,29 +338,15 @@ mod tests {
         let mut next = frame();
         let mut paint = |canvas: &mut Canvas, frame: Frame| {
             let mut uploads = Vec::new();
-            assert!(canvas.repaint(
-                &menu,
-                &l,
-                &view,
-                frame,
-                || Some("F4".into()),
-                |y, h, bytes| {
-                    uploads.push((y, h));
-                    gpu[y as usize * stride..(y + h) as usize * stride].copy_from_slice(bytes);
-                    true
-                }
-            ));
+            assert!(canvas.repaint(&menu, &l, &view, frame, |y, h, bytes| {
+                uploads.push((y, h));
+                gpu[y as usize * stride..(y + h) as usize * stride].copy_from_slice(bytes);
+                true
+            }));
             uploads
         };
         assert_eq!(paint(&mut canvas, next.clone()), [(0, l.panel.h as u32)]);
-        assert!(canvas.repaint(
-            &menu,
-            &l,
-            &view,
-            next.clone(),
-            || panic!(),
-            |_, _, _| panic!()
-        ));
+        assert!(canvas.repaint(&menu, &l, &view, next.clone(), |_, _, _| panic!()));
         next.values[0] = Language::Japanese.index().into();
         next.values[1] = 1;
         next.hover = Some(Hit::Row(view.indices[1], Part::Switch));
@@ -345,7 +367,7 @@ mod tests {
         assert_eq!(paint(&mut canvas, next.clone()).len(), 2);
         canvas.previous = None;
         canvas.rgba.fill(0);
-        assert!(canvas.repaint(&menu, &l, &view, next, || Some("F4".into()), |_, _, _| true));
+        assert!(canvas.repaint(&menu, &l, &view, next, |_, _, _| true));
         assert!(canvas.rgba == gpu);
         canvas.id = Some(42);
         assert_eq!(canvas.take(), Some(42));

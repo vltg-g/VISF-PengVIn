@@ -4,15 +4,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use pengvin_mod::actions::{ActionId, KeyChord};
+use pengvin_mod::actions::KeyChord;
 use pengvin_mod::config::{Config, ConfigId};
-use pengvin_mod::input::{BLOCK_KEYBOARD, BLOCK_MOUSE, MOUSE_LEFT, POINTER_IN_WINDOW, PointerView, VK_F4};
+use pengvin_mod::input::{
+    BLOCK_KEYBOARD, BLOCK_MOUSE, MOUSE_LEFT, POINTER_IN_WINDOW, PointerView, VK_ESCAPE as ESC,
+};
 use pengvin_mod::overlay::Overlay;
 use pengvin_mod::{Host, LogLevel};
 
 use crate::{
     ChoiceEntry, Language, POSE_HOOK_BYTES_DIFFER, Slider, SwitchEntry, is_keybind_choice,
-    is_layout_choice, slider_percent,
+    is_layout_choice, keys, slider_percent,
 };
 
 mod canvas;
@@ -20,7 +22,7 @@ mod fonts;
 mod paint;
 mod raster;
 
-const ESC: u8 = 0x1b;
+const MENU_KEY: &str = "menu_key";
 const DISMISS: &str = "intimacy.dismiss_all_followers";
 // A close and reopen can both precede the next overlay pass.
 static DISCARD_CANVAS: AtomicBool = AtomicBool::new(false);
@@ -32,28 +34,8 @@ pub fn is_open() -> bool {
     OPEN.load(Ordering::Acquire)
 }
 
-pub fn register_toggle(host: Host) -> Result<ActionId, String> {
-    host.actions()
-        .action("toggle_menu", "Toggle VISF Settings Menu")
-        .default_key(KeyChord::key(VK_F4))
-        .on_trigger(toggle_menu, 0)
-        .ok_or_else(|| "VISF: could not register toggle_menu".to_owned())
-}
-
-// PengVIn dispatches actions on the script thread. Keep the guard through all input calls.
-unsafe extern "C" fn toggle_menu(_: usize, _: ActionId) {
-    let _ = std::panic::catch_unwind(|| {
-        let Some(host) = crate::active_host() else { return };
-        if is_open() {
-            Menu::close(*host);
-        } else if host.input().focus(true) {
-            host.input().set_cursor_visible(true);
-            OPEN.store(true, Ordering::Release);
-        }
-    });
-}
-
 pub enum Row {
+    MenuKey(Language),
     Switch(ConfigId, &'static SwitchEntry),
     Choice(ConfigId, &'static ChoiceEntry, Vec<String>),
     Slider(ConfigId, &'static Slider),
@@ -116,8 +98,9 @@ fn tab_titles(lang: Language) -> [&'static str; TAB_COUNT] {
 // Stable sort within each group keeps the registered action order for both devices.
 fn tab_order(key: &str) -> (usize, u8) {
     match key {
-        "intimacy.key_preset" => (1, 0),
-        k if k.starts_with("intimacy.key_") => (1, 1),
+        MENU_KEY => (1, 0),
+        "intimacy.key_preset" => (1, 1),
+        k if k.starts_with("intimacy.key_") => (1, 2),
         "intimacy.controller_swap" => (2, 0),
         "intimacy.rumble_level" | "intimacy.ds_haptics" | "intimacy.ds_triggers" => (2, 1),
         k if k.starts_with("intimacy.pad_") => (2, 2),
@@ -154,6 +137,7 @@ fn tab_order(key: &str) -> (usize, u8) {
 impl Row {
     fn key(&self) -> &'static str {
         match self {
+            Self::MenuKey(_) => MENU_KEY,
             Self::Switch(_, e) => e.key,
             Self::Choice(_, e, _) => e.key,
             Self::Slider(_, e) => e.key,
@@ -163,6 +147,14 @@ impl Row {
 
     fn text(&self) -> (&'static str, &'static str) {
         match self {
+            Self::MenuKey(Language::Polish) => (
+                "Skrót menu VISF",
+                "Kliknij wiersz i naciśnij nowy klawisz lub kombinację z Ctrl, Shift lub Alt. Esc anuluje zmianę.",
+            ),
+            Self::MenuKey(_) => (
+                "VISF menu shortcut",
+                "Click the row and press a key, optionally with Ctrl, Shift or Alt. Esc cancels the change.",
+            ),
             Self::Switch(_, e) => (e.label, e.help),
             Self::Choice(_, e, _) => (e.label, e.help),
             Self::Slider(_, e) => (e.label, e.help),
@@ -174,6 +166,7 @@ impl Row {
 
     fn change(&self, cfg: &Config, forward: bool) -> bool {
         match *self {
+            Self::MenuKey(_) => return false, // Captured by the key listener.
             Self::Switch(id, e) => {
                 let value = !cfg.get_bool(id);
                 if !cfg.set_bool(id, value) {
@@ -222,7 +215,10 @@ impl Row {
 struct State {
     last_check: Option<Instant>,
     warning: Option<Arc<str>>,
-    esc_down: bool,
+    binding: KeyChord,
+    capturing: bool,
+    save_binding: bool,
+    consumed: Vec<u8>,
     left_down: bool,
     tab: usize,
     scroll: [usize; TAB_COUNT],
@@ -234,19 +230,47 @@ struct State {
 enum KeyAction {
     Pass,
     Consume,
+    Open,
     Close,
 }
 
 impl State {
-    fn key(&mut self, vk: u8, down: bool, open: bool) -> KeyAction {
-        // Consume repeats and the release of a closing Esc, even after losing focus.
-        if vk == ESC && (open || self.esc_down) {
-            if !std::mem::replace(&mut self.esc_down, down) && down {
-                return KeyAction::Close;
+    fn key(&mut self, chord: KeyChord, down: bool, repeats: u16, open: bool) -> KeyAction {
+        use KeyAction::*;
+        let vk = chord.vk;
+        // The release may arrive after we've closed or after a modifier was released.
+        if let Some(i) = self.consumed.iter().position(|&held| held == vk) {
+            if !down {
+                self.consumed.swap_remove(i);
             }
-            return KeyAction::Consume;
+            return Consume;
         }
-        if open { KeyAction::Consume } else { KeyAction::Pass }
+        if !down || repeats != 0 {
+            return if open { Consume } else { Pass };
+        }
+        if !open && chord != self.binding {
+            return Pass;
+        }
+        self.consumed.push(vk);
+        if !open {
+            return Open;
+        }
+        if self.capturing {
+            if vk == ESC {
+                self.capturing = false;
+            } else if keys::bindable(vk) {
+                self.capturing = false;
+                self.binding = chord;
+                self.save_binding = true;
+                self.last_check = None;
+            }
+            return Consume;
+        }
+        if vk == ESC || self.binding == chord {
+            Close
+        } else {
+            Consume
+        }
     }
 
     // Keep distinct press positions even if several events precede one overlay.
@@ -282,6 +306,9 @@ impl State {
             let tab = self.tab;
             let indices = &menu.tabs[tab];
             let first = &mut self.scroll[tab];
+            if event.wheel != 0 {
+                self.capturing = false;
+            }
             *first = first
                 .saturating_add_signed(-(event.wheel as isize) * 3)
                 .min(indices.len().saturating_sub(VISIBLE));
@@ -294,6 +321,7 @@ impl State {
                     scroll: *first,
                     hit,
                 });
+                self.capturing = matches!(hit, Some(Hit::Row(_, Part::Bind))) && is_open();
                 match hit {
                     Some(Hit::Tab(next)) => self.tab = next,
                     Some(Hit::Row(index, part)) => {
@@ -337,13 +365,12 @@ pub struct Menu {
     tabs: [Vec<usize>; TAB_COUNT],
     titles: [&'static str; TAB_COUNT],
     language: Language,
-    toggle_id: ActionId,
     state: Mutex<State>,
     canvas: Mutex<canvas::Canvas>,
 }
 
 impl Menu {
-    pub fn new(toggle_id: ActionId, rows: Vec<Row>) -> Self {
+    pub fn new(binding: KeyChord, rows: Vec<Row>) -> Self {
         // Keep edits indexed by the original registry, even after changing tabs.
         let mut tabs: [Vec<usize>; TAB_COUNT] = Default::default();
         let mut language = Language::default();
@@ -361,8 +388,10 @@ impl Menu {
             tabs,
             titles: tab_titles(language),
             language,
-            toggle_id,
-            state: Mutex::default(),
+            state: Mutex::new(State {
+                binding,
+                ..State::default()
+            }),
             canvas: Mutex::default(),
         }
     }
@@ -392,11 +421,19 @@ impl Menu {
         }
     }
 
-    pub fn on_key(&self, host: Host, vk: u8, down: bool) -> bool {
-        let action = self.state().key(vk, down, is_open());
+    pub fn on_key(&self, host: Host, vk: u8, down: bool, repeats: u16, modifiers: u8) -> bool {
+        let action = self
+            .state()
+            .key(KeyChord::new(vk, modifiers), down, repeats, is_open());
         match action {
             KeyAction::Pass => return false,
             KeyAction::Consume => {}
+            KeyAction::Open => {
+                if host.input().focus(true) {
+                    host.input().set_cursor_visible(true);
+                    OPEN.store(true, Ordering::Release);
+                }
+            }
             KeyAction::Close => Self::close(host),
         }
         true
@@ -424,7 +461,13 @@ impl Menu {
         }
         let cfg = host.config();
         // Keep edits already resolved by the overlay even if Esc closed the menu.
-        let edits = std::mem::take(&mut self.state().edits);
+        let mut state = self.state();
+        let edits = std::mem::take(&mut state.edits);
+        let save = std::mem::take(&mut state.save_binding).then_some(state.binding);
+        drop(state);
+        if let Some(key) = save {
+            keys::save(host, key);
+        }
         for (index, forward) in edits {
             if !self.rows[index].change(&cfg, forward) {
                 host.log(
@@ -453,10 +496,14 @@ impl Menu {
         if !is_open() {
             state.last_check = None;
             state.warning = None;
-        } else if changed || state.last_check.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
+        } else if changed
+            || state
+                .last_check
+                .is_none_or(|t| t.elapsed() >= Duration::from_secs(1))
+        {
             state.last_check = Some(Instant::now());
+            let menu = state.binding;
             drop(state);
-            let menu = host.actions_ext().get_binding(self.toggle_id).map(|(key, _)| key);
             let warning = crate::conflicts::warning(host, menu, self.language);
             self.state().warning = warning.map(Arc::from);
         }
@@ -541,7 +588,8 @@ impl Rect {
         let x = (self.x * scale).round();
         let y = (self.y * scale).round();
         Self::new(
-            x, y,
+            x,
+            y,
             ((self.x + self.w) * scale).round() - x,
             ((self.y + self.h) * scale).round() - y,
         )
@@ -605,6 +653,7 @@ fn layout(width: f32, height: f32) -> Layout {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Part {
+    Bind,
     Label,
     Switch,
     Prev,
@@ -615,7 +664,7 @@ enum Part {
 impl Part {
     fn direction(self) -> Option<bool> {
         match self {
-            Self::Label => None,
+            Self::Label | Self::Bind => None,
             Self::Prev => Some(false),
             Self::Switch | Self::Next | Self::Value => Some(true),
         }
@@ -647,7 +696,9 @@ impl Layout {
                 continue;
             }
             // The whole boolean row, including the switch, is one target.
-            let part = if matches!(rows[index], Row::Switch(..)) {
+            let part = if matches!(rows[index], Row::MenuKey(_)) {
+                Part::Bind
+            } else if matches!(rows[index], Row::Switch(..)) {
                 Part::Switch
             } else if contains(r.prev) {
                 Part::Prev
@@ -712,6 +763,8 @@ impl Menu {
         let mut state = self.state();
         let (view, hover, clicks) = state.frame(self, &l, pos);
         let warning = state.warning.clone();
+        let binding = state.binding;
+        let capturing = state.capturing;
         drop(state);
         for click in clicks {
             let (x, y) = click.pos.unwrap_or((f32::NAN, f32::NAN));
@@ -727,10 +780,8 @@ impl Menu {
         if !is_open() {
             return;
         }
-        let frame = canvas::Frame::read(self, host, &view, hover, warning);
-        self.canvas().draw(surface, self, &l, &view, frame, || {
-            host.actions_ext().format_binding(self.toggle_id)
-        });
+        let frame = canvas::Frame::read(self, host, &view, hover, warning, binding, capturing);
+        self.canvas().draw(surface, self, &l, &view, frame);
     }
 }
 
@@ -739,18 +790,69 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_escape_closes_via_raw_keys_and_its_release_is_consumed() {
+    fn menu_shortcut_is_a_single_click_target_above_the_keyboard_preset() {
+        const PRESET: SwitchEntry = SwitchEntry {
+            key: "intimacy.key_preset",
+            ..SWITCH
+        };
+        let menu = Menu::new(
+            keys::DEFAULT,
+            vec![Row::Switch(1, &PRESET), Row::MenuKey(Language::Polish)],
+        );
+        assert_eq!(menu.tabs[1], [1, 0]);
+        let l = layout(1920., 1080.);
+        let r = &l.rows[0];
+        for rect in [r.bounds, r.prev, r.value, r.next] {
+            assert_eq!(
+                l.hit(Some(l.pixels(rect).center()), &menu.tabs[1], &menu.rows),
+                Some(Hit::Row(1, Part::Bind))
+            );
+        }
+        assert_eq!(Part::Bind.direction(), None);
+    }
+
+    #[test]
+    fn rebind_ignores_modifiers_and_repeats_until_release() {
         use KeyAction::*;
-        let mut state = State::default();
-        assert_eq!(state.key(ESC, true, false), Pass);
-        assert_eq!(state.key(VK_F4, true, false), Pass);
-        assert_eq!(state.key(VK_F4, true, true), Consume);
-        assert_eq!(state.key(b'W', true, true), Consume);
-        assert_eq!(state.key(ESC, true, true), Close);
-        assert_eq!(state.key(ESC, true, false), Consume);
-        assert_eq!(state.key(ESC, false, false), Consume);
-        assert_eq!(state.key(b'W', true, false), Pass);
-        assert_eq!(state.key(ESC, true, false), Pass);
+        let mut state = State {
+            binding: keys::DEFAULT,
+            ..State::default()
+        };
+        let key = KeyChord::new(b'K', pengvin_mod::input::MOD_CTRL);
+        assert_eq!(state.key(keys::DEFAULT, true, 0, false), Open);
+        assert_eq!(state.key(keys::DEFAULT, true, 1, true), Consume);
+        assert_eq!(state.key(keys::DEFAULT, false, 0, true), Consume);
+        state.capturing = true;
+        assert_eq!(state.key(KeyChord::key(0xa2), true, 0, true), Consume);
+        assert!(state.capturing);
+        assert_eq!(state.key(key, true, 0, true), Consume);
+        assert_eq!(state.binding, key);
+        assert!(!state.capturing && state.save_binding);
+        assert_eq!(state.key(key, true, 1, true), Consume);
+        assert_eq!(state.key(KeyChord::key(b'K'), false, 0, true), Consume);
+        assert_eq!(state.key(key, true, 0, true), Close);
+        assert_eq!(state.key(key, false, 0, false), Consume);
+        assert_eq!(state.key(keys::DEFAULT, true, 0, false), Pass);
+        assert_eq!(state.key(KeyChord::key(b'K'), true, 0, false), Pass);
+        assert_eq!(state.key(key, true, 0, false), Open);
+    }
+
+    #[test]
+    fn escape_cancels_capture_then_closes_and_consumes_release() {
+        use KeyAction::*;
+        let mut state = State {
+            binding: keys::DEFAULT,
+            capturing: true,
+            ..State::default()
+        };
+        let esc = KeyChord::key(ESC);
+        assert_eq!(state.key(esc, true, 0, true), Consume);
+        assert!(!state.capturing && !state.save_binding);
+        assert_eq!(state.key(esc, false, 0, true), Consume);
+        assert_eq!(state.key(esc, true, 0, true), Close);
+        assert_eq!(state.key(esc, true, 1, false), Consume);
+        assert_eq!(state.key(esc, false, 0, false), Consume);
+        assert_eq!(state.key(esc, true, 0, false), Pass);
     }
 
     pub(super) const SWITCH: SwitchEntry = SwitchEntry {
@@ -778,7 +880,10 @@ mod tests {
 
     #[test]
     fn switch_label_and_track_hit_the_same_row_at_window_scale() {
-        let menu = Menu::new(1, (1..=16).map(|id| Row::Switch(id, &SWITCH)).collect());
+        let menu = Menu::new(
+            keys::DEFAULT,
+            (1..=16).map(|id| Row::Switch(id, &SWITCH)).collect(),
+        );
         for (w, h) in [
             (1280., 720.),
             (1920., 1080.),
@@ -829,11 +934,8 @@ mod tests {
     #[test]
     fn only_drawn_buttons_change_sliders_and_language_is_first() {
         let menu = Menu::new(
-            1,
-            vec![
-                Row::Slider(1, &SLIDER),
-                Row::Language(2, Language::Polish),
-            ],
+            keys::DEFAULT,
+            vec![Row::Slider(1, &SLIDER), Row::Language(2, Language::Polish)],
         );
         assert_eq!(menu.tabs[0], [1, 0]);
         assert_eq!(menu.titles, ["Ogólne", "Klawiatura i mysz", "Kontroler"]);
@@ -880,7 +982,7 @@ mod tests {
             ..SWITCH
         };
         let menu = Menu::new(
-            1,
+            keys::DEFAULT,
             (0..18)
                 .flat_map(|i| {
                     [
@@ -919,7 +1021,10 @@ mod tests {
 
     #[test]
     fn separate_presses_before_one_frame_keep_their_own_targets() {
-        let menu = Menu::new(1, vec![Row::Switch(1, &SWITCH), Row::Switch(2, &SWITCH)]);
+        let menu = Menu::new(
+            keys::DEFAULT,
+            vec![Row::Switch(1, &SWITCH), Row::Switch(2, &SWITCH)],
+        );
         let l = layout(2560., 1440.);
         let mut state = State::default();
         for r in &l.rows[..2] {
