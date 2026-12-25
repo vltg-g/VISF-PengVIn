@@ -267,7 +267,7 @@ scene_position_reset = "Posizione scena reimpostata"
 scene_actor_reset = "Posizione attore reimpostata"
 
 launcher_enabled_label = "Framework di intimità"
-launcher_enabled_help = "Attiva il framework di animazioni accoppiate (F7 dopo il lavandino di Mandy, F8 replay vicino a Mandy/NPC, [ ] fasi, F6 telecamera, F10 esci)."
+launcher_enabled_help = "Attiva il framework di animazioni accoppiate (F7 dopo il lavandino di Mandy, F8 replay vicino a Mandy/NPC, [ ] fasi, F6 telecamera, Backspace esci)."
 launcher_vocal_intensity_label = "Intensità vocale"
 launcher_vocal_intensity_help = "Dolce mantiene le voci originali. Normale aggiunge reazioni occasionali mentre le scene si scaldano. Selvaggio le aggiunge prima e più spesso."
 launcher_vocal_soft = "Dolce"

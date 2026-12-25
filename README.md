@@ -12,6 +12,8 @@
 > - **VISE `0.9.7-pengvin.11` — OK:** `46/46` hooks placed; UI and phone work. `vise.anim.pose` is untested with the VISF plugin active.
 > - **Kerosene `0.14.5-alpha-pengvin.3` — Conflict:** `bodyshape` raw-patches `0x144da5740` with `FF 25`, causing `HOOK_BYTES_DIFFER (2)` (`45/46` hooks placed). Scenes cannot start. Keybind conflicts: `F4`, `F6`–`F9`, `+`.
 >
+> To avoid the `F4` conflict with ViceHook or Kerosene, rebind the VISF menu in **PengVIn → Mods**. For `F6`–`F9`, check Kerosene’s `auto` shortcuts in `settings.ini`.
+>
 > **No Support for Third-Party Mods or Upstream Issues:** Do not open Linux/PengVIn issues in the upstream repository. We also do not provide support or compatibility for other mods or external frameworks/loaders.
 
 VISF (VI Sex Framework) is a native pair and trio animation framework for an Xbox title running on PengVIn (Linux) — built with native engine integration (zero savegame mutation, native PengVIn overlays, full keyboard, mouse, and controller support).
@@ -240,7 +242,7 @@ cargo test --locked --manifest-path tools/visf-installer/Cargo.toml
 | Cycle Undress Level | `F9` | `LB + Y` |
 | Adjust Erection Angle | `Numpad 1` / `3` | — |
 | Hide Scene Status Notifications | `config/visf-pengvin.toml` / PengVIn Launcher | `config/visf-pengvin.toml` / PengVIn Launcher |
-| End Scene Cleanly | `Backspace` or `F10` | `LB + B` |
+| End Scene Cleanly | `Backspace` | `LB + B` |
 
 > **`NextPack` note:** `Insert` is intentionally not bound by default because PengVIn uses `Insert` for its built-in `Partial press` overlay. Use `\` (Backslash) to jump to the next pack (in the TKL preset, `NudgeTarget` moved to `N`).  
 > **Street Solicitation note:** Street Twerk & Solicitation works on any outdoor street across Leonida — stand on foot outdoors near road traffic or a parked car (~10–48 m) with no active companion and press `T` (KB, without holding `Shift`/`Ctrl`/`Alt`) or `LB + D-Pad Down` (Controller). Using the `EMOTES` radial wheel plays solo animations only and does not attract street clients.

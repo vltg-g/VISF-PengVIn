@@ -267,7 +267,7 @@ scene_position_reset = "シーン位置をリセットしました"
 scene_actor_reset = "アクター位置をリセットしました"
 
 launcher_enabled_label = "親密フレームワーク"
-launcher_enabled_help = "ペアアニメーションフレームワークを有効化（マンディのシンク修理後にF7、マンディ/NPC付近でF8リプレイ、[ ]でステージ、F6カメラ、F10終了）。"
+launcher_enabled_help = "ペアアニメーションフレームワークを有効化（マンディのシンク修理後にF7、マンディ/NPC付近でF8リプレイ、[ ]でステージ、F6カメラ、Backspace終了）。"
 launcher_vocal_intensity_label = "ボーカル強度"
 launcher_vocal_intensity_help = "「控えめ」は元の声を維持。「普通」はシーンが盛り上がると時々反応を追加。「ワイルド」は早めに頻繁に追加。"
 launcher_vocal_soft = "控えめ"

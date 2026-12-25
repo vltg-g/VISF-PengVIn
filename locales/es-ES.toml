@@ -267,7 +267,7 @@ scene_position_reset = "Posición de escena restablecida"
 scene_actor_reset = "Posición de actor restablecida"
 
 launcher_enabled_label = "Marco de intimidad"
-launcher_enabled_help = "Activa el marco de animaciones en pareja (F7 tras el fregadero de Mandy, F8 repetición cerca de Mandy/NPC, [ ] fases, F6 cámara, F10 salir)."
+launcher_enabled_help = "Activa el marco de animaciones en pareja (F7 tras el fregadero de Mandy, F8 repetición cerca de Mandy/NPC, [ ] fases, F6 cámara, Backspace salir)."
 launcher_vocal_intensity_label = "Intensidad vocal"
 launcher_vocal_intensity_help = "Suave mantiene las voces originales. Normal añade reacciones ocasionales según se calienta la escena. Salvaje las añade antes y con más frecuencia."
 launcher_vocal_soft = "Suave"

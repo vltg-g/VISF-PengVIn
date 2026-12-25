@@ -267,7 +267,7 @@ scene_position_reset = "Szenenposition zurückgesetzt"
 scene_actor_reset = "Akteurposition zurückgesetzt"
 
 launcher_enabled_label = "Intimitäts-Framework"
-launcher_enabled_help = "Aktiviert das Framework für gepaarte Animationen (F7 nach Mandys Spüle, F8-Wiederholung in der Nähe von Mandy/NPC, [ ] Stufen, F6 Kamera, F10 Beenden)."
+launcher_enabled_help = "Aktiviert das Framework für gepaarte Animationen (F7 nach Mandys Spüle, F8-Wiederholung in der Nähe von Mandy/NPC, [ ] Stufen, F6 Kamera, Backspace Beenden)."
 launcher_vocal_intensity_label = "Stimmintensität"
 launcher_vocal_intensity_help = "Leise behält die Originalstimmen. Normal fügt gelegentliche Reaktionen hinzu, je heißer die Szene wird. Wild fügt sie früher und häufiger hinzu."
 launcher_vocal_soft = "Leise"

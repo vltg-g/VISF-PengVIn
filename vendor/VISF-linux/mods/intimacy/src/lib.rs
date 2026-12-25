@@ -14,7 +14,7 @@
 //! - `F9`: Cycle actor undress level (`Clothed` / `Top Off` / `Full Strip`)
 //! - `Numpad 4/6/8/2/7/9`: Nudge active actor X/Y/Z alignment; `Numpad 0`: toggle actor 0/1; `Numpad 5`: reset offset
 //! - `Numpad 1` / `Numpad 3`: Adjust Jason's erection angle down / up (`-35..+45 deg`)
-//! - `F10` or `Backspace`: End scene cleanly, restore outfits & camera, hand mission back cleanly
+//! - `Backspace`: End scene cleanly, restore outfits & camera, hand mission back cleanly
 
 mod ambient;
 mod audio;

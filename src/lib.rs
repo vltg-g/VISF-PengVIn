@@ -751,7 +751,7 @@ fn mirror_switches_to_pengvin_config(host: Host, language: Language, language_id
     host.log(
         LogLevel::Info,
         &format!(
-            "visf-pengvin: mirrored {count} setting(s) into PengVIn config and F4 menu (applied={applied} value(s), keybinds={keys_applied}, intimacy.enabled={enabled_now:?})"
+            "visf-pengvin: mirrored {count} setting(s) into PengVIn config and VISF settings menu (applied={applied} value(s), keybinds={keys_applied}, intimacy.enabled={enabled_now:?})"
         ),
     );
     Menu::new(rows)
@@ -844,6 +844,7 @@ impl NativeMod for VisfPengvinMod {
         let (language, language_id) = language::register(host, language_changed)
             .ok_or_else(|| "VISF: could not register intimacy.language".to_owned())?;
         host.log(LogLevel::Info, &format!("VISF active language: {language:?}"));
+        menu::register_toggle(host)?;
         intimacy::set_language(language);
         let strangers_art = portrait_probe::start_normal(host);
         let portrait_probe = portrait_probe::start(host);
@@ -886,7 +887,7 @@ impl NativeMod for VisfPengvinMod {
     fn shutdown(&self) {
         // Drain in-flight calls before cleanup. Only this stack retains the API.
         let Some(host) = detach_host() else { return };
-        self.menu.close(host);
+        Menu::close(host);
         intimacy::set_strangers_enabled(false);
         intimacy::stop_strangers_capture();
         intimacy::set_strangers_art_ready(false);

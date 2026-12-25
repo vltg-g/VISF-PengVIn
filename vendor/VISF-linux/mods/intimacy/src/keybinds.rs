@@ -544,7 +544,7 @@ impl Bindings {
         // Core actions (Default)
         keys[Action::OpenModal.idx()] = KeyPair::single(0x76); // F7
         keys[Action::QuickStart.idx()] = KeyPair::single(0x77); // F8
-        keys[Action::EndScene.idx()] = KeyPair::dual(0x08, 0x79); // Backspace, F10
+        keys[Action::EndScene.idx()] = KeyPair::single(0x08); // Backspace
         // Bootycall hangout prompts: None = use the Xbox title native CUiPrompt button ([Y/F] and [X/R]);
         // bind any key here (e.g. E / G) to also trigger with a custom keyboard hotkey.
         keys[Action::SpendTime.idx()] = KeyPair::NONE;
@@ -581,10 +581,9 @@ impl Bindings {
         keys[Action::NudgeReset.idx()] = KeyPair::single(0x65); // Numpad5
         keys[Action::MoveMod.idx()] = KeyPair::single(VK_SHIFT);
 
-        // Apply VODKA-Safe overrides (avoid VODKA native F7 First Person & F10 Overlay)
+        // Apply VODKA-Safe overrides (avoid VODKA native F7 First Person)
         if matches!(preset, Preset::VodkaSafe | Preset::VodkaTkl) {
             keys[Action::OpenModal.idx()] = KeyPair::single(0x74); // F5
-            keys[Action::EndScene.idx()] = KeyPair::single(0x08); // Backspace
         }
 
         // Apply TKL / 60% overrides (zero Numpad keys required)
@@ -2142,9 +2141,14 @@ mod tests {
             let b = Bindings::for_preset(p);
             assert_eq!(b.detect_preset(), p);
             let ini = b.to_ini();
+            assert!(ini.lines().any(|line| line == "end_scene = Backspace"));
+            assert_eq!(b.get_pad(PadAction::EndScene), PadBind::combo(gamepad::BTN_LB, gamepad::BTN_B));
             let parsed = Bindings::parse_ini(&ini);
             assert_eq!(parsed, b, "preset {p:?} failed roundtrip");
         }
+
+        let custom = Bindings::parse_ini("preset = custom\nend_scene = F10");
+        assert_eq!(custom.get(Action::EndScene), KeyPair::single(0x79));
 
         // TKL preset has zero Numpad keys.
         let tkl = Bindings::for_preset(Preset::Tkl);

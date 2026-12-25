@@ -1,10 +1,11 @@
-//! Native F4 settings panel. Only the script thread applies edits to VISF.
+//! Native VISF settings panel. Only the script thread applies edits to VISF.
 //! The overlay resolves queued input against the same geometry and cursor as hover.
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
+use pengvin_mod::actions::{ActionId, KeyChord};
 use pengvin_mod::config::{Config, ConfigId};
-use pengvin_mod::input::{BLOCK_KEYBOARD, BLOCK_MOUSE, MOUSE_LEFT, POINTER_IN_WINDOW, PointerView};
+use pengvin_mod::input::{BLOCK_KEYBOARD, BLOCK_MOUSE, MOUSE_LEFT, POINTER_IN_WINDOW, PointerView, VK_F4};
 use pengvin_mod::overlay::Overlay;
 use pengvin_mod::{Host, LogLevel};
 
@@ -13,7 +14,6 @@ use crate::{
     is_layout_choice, slider_percent,
 };
 
-const F4: u8 = 0x73;
 const ESC: u8 = 0x1b;
 const DISMISS: &str = "intimacy.dismiss_all_followers";
 static OPEN: AtomicBool = AtomicBool::new(false);
@@ -22,6 +22,28 @@ static BINDINGS_CHANGED: AtomicBool = AtomicBool::new(true);
 
 pub fn is_open() -> bool {
     OPEN.load(Ordering::Acquire)
+}
+
+pub fn register_toggle(host: Host) -> Result<(), String> {
+    host.actions()
+        .action("toggle_menu", "Toggle VISF Settings Menu")
+        .default_key(KeyChord::key(VK_F4))
+        .on_trigger(toggle_menu, 0)
+        .ok_or_else(|| "VISF: could not register toggle_menu".to_owned())?;
+    Ok(())
+}
+
+// PengVIn dispatches actions on the script thread. Keep the guard through all input calls.
+unsafe extern "C" fn toggle_menu(_: usize, _: ActionId) {
+    let _ = std::panic::catch_unwind(|| {
+        let Some(host) = crate::active_host() else { return };
+        if is_open() {
+            Menu::close(*host);
+        } else if host.input().focus(true) {
+            host.input().set_cursor_visible(true);
+            OPEN.store(true, Ordering::Release);
+        }
+    });
 }
 
 pub enum Row {
@@ -191,7 +213,6 @@ impl Row {
 
 #[derive(Default)]
 struct State {
-    f4_down: bool,
     esc_down: bool,
     left_down: bool,
     tab: usize,
@@ -204,26 +225,19 @@ struct State {
 enum KeyAction {
     Pass,
     Consume,
-    Open,
     Close,
 }
 
 impl State {
     fn key(&mut self, vk: u8, down: bool, open: bool) -> KeyAction {
-        // Filter repeated key-down events, including the release of a closing Esc.
-        let held = match vk {
-            F4 => &mut self.f4_down,
-            ESC if open || self.esc_down => &mut self.esc_down,
-            _ if open => return KeyAction::Consume,
-            _ => return KeyAction::Pass,
-        };
-        if std::mem::replace(held, down) == down || !down {
-            KeyAction::Consume
-        } else if open {
-            KeyAction::Close
-        } else {
-            KeyAction::Open
+        // Consume repeats and the release of a closing Esc, even after losing focus.
+        if vk == ESC && (open || self.esc_down) {
+            if !std::mem::replace(&mut self.esc_down, down) && down {
+                return KeyAction::Close;
+            }
+            return KeyAction::Consume;
         }
+        if open { KeyAction::Consume } else { KeyAction::Pass }
     }
 
     // Keep distinct press positions even if several events precede one overlay.
@@ -313,6 +327,7 @@ pub struct Menu {
     rows: Vec<Row>,
     tabs: [Vec<usize>; TAB_COUNT],
     titles: [&'static str; TAB_COUNT],
+    key_hint: &'static str,
     state: Mutex<State>,
 }
 
@@ -334,6 +349,10 @@ impl Menu {
             rows,
             tabs,
             titles: tab_titles(language),
+            key_hint: match language {
+                Language::Polish => "Aby uniknąć konfliktu z ViceHook/Kerosene, zmień klawisz menu (domyślnie F4) w PengVIn > Mods. F6–F9 mogą kolidować ze skrótami auto w settings.ini Kerosene.",
+                _ => "Rebind the menu key (default F4) in PengVIn > Mods to avoid ViceHook/Kerosene conflicts. F6–F9 may conflict with Kerosene's auto shortcuts in settings.ini.",
+            },
             state: Mutex::default(),
         }
     }
@@ -342,7 +361,7 @@ impl Menu {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    pub fn close(&self, host: Host) {
+    pub fn close(host: Host) {
         if OPEN.swap(false, Ordering::AcqRel) {
             host.input().set_cursor_visible(false);
             host.input().focus(false);
@@ -354,13 +373,7 @@ impl Menu {
         match action {
             KeyAction::Pass => return false,
             KeyAction::Consume => {}
-            KeyAction::Close => self.close(host),
-            KeyAction::Open => {
-                if host.input().focus(true) {
-                    host.input().set_cursor_visible(true);
-                    OPEN.store(true, Ordering::Release);
-                }
-            }
+            KeyAction::Close => Self::close(host),
         }
         true
     }
@@ -652,8 +665,7 @@ impl Panel<'_> {
         );
     }
 
-    fn help(&self, row: &Row) {
-        let (label, mut help) = row.text();
+    fn help(&self, (label, mut help): (&str, &str)) {
         let width = WIDTH - 72.0;
         self.text(36.0, FOOTER + 24.0, width, label, 18.0, ACCENT, 0);
         let fits = |s: &str| {
@@ -798,7 +810,7 @@ impl Menu {
                 _ => (None, "-"),
             };
             host.log(LogLevel::Debug, &format!(
-                "VISF F4 click surface_w={} surface_h={} pointer_x={x:.2} pointer_y={y:.2} panel_rect={:?} tab={} scroll={} hit_index={index:?} key={key} hit={:?} frame_pointer_pos={:?}",
+                "VISF menu click surface_w={} surface_h={} pointer_x={x:.2} pointer_y={y:.2} panel_rect={:?} tab={} scroll={} hit_index={index:?} key={key} hit={:?} frame_pointer_pos={:?}",
                 surface.width, surface.height, l.panel, click.tab, click.scroll, click.hit, host.input().pointer_pos()
             ));
         }
@@ -843,7 +855,7 @@ impl Menu {
             MUTED,
             1,
         );
-        panel.text(924.0, title_y, 104.0, "F4 / Esc", 17.0, ACCENT, 2);
+        panel.text(924.0, title_y, 104.0, "Menu / Esc", 17.0, ACCENT, 2);
         if pose_hook_failed {
             panel.text(
                 24.0,
@@ -882,10 +894,13 @@ impl Menu {
         panel.rect(16.0, FOOTER + 3.0, WIDTH - 32.0, 1.0, EDGE, 0.0);
         let help = match hover {
             Some(Hit::Row(i, _)) => Some(i),
+            _ if tab == 1 => None,
             _ => indices.first().copied(),
         };
         if let Some(i) = help {
-            panel.help(&self.rows[i]);
+            panel.help(self.rows[i].text());
+        } else if tab == 1 {
+            panel.help((self.titles[tab], self.key_hint));
         }
         surface.pop_clip();
     }
@@ -896,22 +911,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_a_fresh_press_toggles_and_escape_release_is_consumed() {
+    fn only_escape_closes_via_raw_keys_and_its_release_is_consumed() {
         use KeyAction::*;
         let mut state = State::default();
         assert_eq!(state.key(ESC, true, false), Pass);
-        assert_eq!(state.key(F4, true, false), Open);
-        assert_eq!(state.key(F4, true, true), Consume);
-        assert_eq!(state.key(F4, false, true), Consume);
+        assert_eq!(state.key(VK_F4, true, false), Pass);
+        assert_eq!(state.key(VK_F4, true, true), Consume);
         assert_eq!(state.key(b'W', true, true), Consume);
         assert_eq!(state.key(ESC, true, true), Close);
         assert_eq!(state.key(ESC, true, false), Consume);
         assert_eq!(state.key(ESC, false, false), Consume);
         assert_eq!(state.key(b'W', true, false), Pass);
-        assert_eq!(state.key(F4, true, false), Open);
-        assert_eq!(state.key(F4, false, true), Consume);
-        assert_eq!(state.key(F4, true, true), Close);
-        assert_eq!(state.key(F4, true, false), Consume);
+        assert_eq!(state.key(ESC, true, false), Pass);
     }
 
     const SWITCH: SwitchEntry = SwitchEntry {

@@ -267,7 +267,7 @@ scene_position_reset = "Posição da cena resetada"
 scene_actor_reset = "Posição do ator resetada"
 
 launcher_enabled_label = "Framework de Intimidade"
-launcher_enabled_help = "Ativa o framework de animações em par (F7 após a pia da Mandy, F8 replay perto da Mandy/NPC, [ ] estágios, F6 câmera, F10 sair)."
+launcher_enabled_help = "Ativa o framework de animações em par (F7 após a pia da Mandy, F8 replay perto da Mandy/NPC, [ ] estágios, F6 câmera, Backspace sair)."
 launcher_vocal_intensity_label = "Intensidade Vocal"
 launcher_vocal_intensity_help = "Suave mantém as vozes originais. Normal adiciona reações ocasionais conforme a cena esquenta. Selvagem as adiciona mais cedo e com mais frequência."
 launcher_vocal_soft = "Suave"
