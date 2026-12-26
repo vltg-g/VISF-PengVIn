@@ -4,17 +4,15 @@
 
 > [!IMPORTANT]
 > 
-> **Supported PengVIn Versions:** Works on **PengVIn 0.3.2+** — both **stable** (`0.3.2`–`0.3.3`) and **nightly** (`0.3.3`, tested on `2a07e65b`). Future nightly updates may occasionally break mods until updated.
+> **Supported PengVIn Versions:** Works on **PengVIn 0.3.2+** — and **nightly**. Future nightly updates may occasionally break mods until updated.
 >
 > **Works Alongside:**
-> - **Kerosene `0.15+`** — Compatible out of the box (tested on `0.15.0-alpha-pengvin.1`). If Kerosene's `auto` shortcuts overlap with `F6`–`F9`, rebind them or set them to `none` in Kerosene's `settings.ini`.
-> - **Villain Wear `0.2.4+`** — Compatible.
-> - **ViceHook `0.29.2`** — Compatible (opens with `F4`; VISF uses `Shift+F4`).
-> - **VISE `0.9.10`** — Compatible (`vise.anim.pose` hasn't been tested with VISF active).
+> - **Kerosene `0.15+`** — Compatible out of the box. If Kerosene's `auto` shortcuts overlap with `F6`–`F9`, rebind them or set them to `none` in Kerosene's `settings.ini`.
+> - **Villain Wear `0.2.4+`**
+> - **ViceHook `0.29.2+`**
+> - **VISE `0.9.10+`** 
 >
-> Need to change the VISF menu shortcut? Rebind it right inside the `Shift+F4` menu (**Keyboard & Mouse** tab).
 >
-> **No Support for Third-Party Mods or Upstream Issues:** Do not open Linux/PengVIn issues in the upstream repository. We also do not provide support for other mods or external frameworks/loaders.
 
 VISF (VI Sex Framework) is a native pair and trio animation framework for an Xbox title running on PengVIn (Linux) — built with native engine integration (zero savegame mutation, native PengVIn overlays, full keyboard, mouse, and controller support).
 
@@ -181,7 +179,7 @@ Click **Export Bug Report** in `visf-installer` to save a ZIP with anonymized di
 
 ## Building from Source
 
-Requires Rust and Cargo. Both `pengvin-mod` (PengVIn `0.3.2`) and the upstream `VISF-linux` crates are vendored inside `vendor/`, so no external checkout is required.
+Requires Rust and Cargo. Both `pengvin-mod` (PengVIn `0.3.3`) and the upstream `VISF-linux` crates are vendored inside `vendor/`, so no external checkout is required.
 
 ```bash
 cargo build --release --locked
@@ -200,12 +198,6 @@ cargo build --release --locked --manifest-path tools/pester-ui-patcher/Cargo.tom
 cargo build --release --locked --manifest-path tools/mandy-areola-patcher/Cargo.toml
 ```
 
-Run tests in both languages:
-```bash
-cargo test --locked
-VISF_TEST_LANGUAGE=pl cargo test --locked
-cargo test --locked --manifest-path tools/visf-installer/Cargo.toml
-```
 
 ## In-Game Controls (Customizable via `Shift+F4` Menu / `intimacy-keys.ini`)
 
@@ -233,8 +225,7 @@ cargo test --locked --manifest-path tools/visf-installer/Cargo.toml
 | Adjust Erection Angle | `Numpad 1` / `3` | — |
 | Hide Scene Status Notifications | `Shift+F4` menu / `visf-settings.toml` | `Shift+F4` menu / `visf-settings.toml` |
 | End Scene Cleanly | `Backspace` | `LB + B` |
-
-> **`NextPack` note:** `Insert` is intentionally not bound by default because PengVIn uses `Insert` for its built-in `Partial press` overlay. Use `\` (Backslash) to jump to the next pack (in the TKL preset, `NudgeTarget` moved to `N`).  
+ 
 > **Street Solicitation note:** Street Twerk & Solicitation works on any outdoor street across Leonida — stand on foot outdoors near road traffic or a parked car (~10–48 m) with no active companion and press `T` (KB, without holding `Shift`/`Ctrl`/`Alt`) or `LB + D-Pad Down` (Controller). Using the `EMOTES` radial wheel plays solo animations only and does not attract street clients.
 
 ## Credits & License
