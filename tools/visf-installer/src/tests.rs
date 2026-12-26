@@ -348,6 +348,8 @@ fn export_without_logs_masks_home_and_respects_mod_switches() {
     let report = &entries["report.txt"];
     for expected in [
         "Other enabled mods detected",
+        "WARNING: unsupported PengVIn build (PengVIn 0.3.2+ stable required)",
+        "PengVIn unknown commit=unknown",
         "Known conflicts enabled: none",
         "other enabled mods: 1",
         "Intimacy hooks placed: unavailable (no count in logs)",
@@ -411,6 +413,40 @@ fn export_prefers_xdg_download_dir_then_localized_fallbacks() {
         if !folder.is_empty() {
             fs::remove_dir(expected).unwrap();
         }
+    }
+}
+
+#[test]
+fn export_marks_stable_hotfix_and_newer_builds() {
+    for (version, commit, expected) in [
+        ("0.3.2", "abcd1234", "PengVIn 0.3.2 (compatible)"),
+        ("0.3.3", "868b0c82", "PengVIn 0.3.3 (compatible)"),
+        (
+            "0.3.4",
+            "abcd",
+            "PengVIn 0.3.4 (newer than tested; 0.3.2+ required)",
+        ),
+    ] {
+        let (dir, j) = fixture();
+        let home = dir.path();
+        let runs = home.join(".local/state/PengVIn/runs");
+        fs::create_dir_all(&runs).unwrap();
+        fs::write(
+            runs.join("run.log"),
+            format!("PengVIn version={version} commit={commit}\n"),
+        )
+        .unwrap();
+        let (path, _) = crate::report::generate(&j, home, "example-login").unwrap();
+        let entries = read_report(&path);
+        let report = &entries["report.txt"];
+        assert!(
+            report.contains(&format!("{expected} commit={commit}")),
+            "{report}"
+        );
+        assert!(
+            !report.contains("WARNING: unsupported PengVIn build"),
+            "{report}"
+        );
     }
 }
 
@@ -503,8 +539,8 @@ fn export_includes_log_sections_and_redacts_diagnostics() {
     assert!(report.starts_with("CONFLICTING MODS ENABLED: ViSe\n"));
     for expected in [
         "PengVIn & Hooks",
-        "WARNING: unsupported PengVIn build",
-        "version=0.3.2-nightly commit=abcd",
+        "WARNING: unsupported PengVIn build (PengVIn 0.3.2+ stable required)",
+        "PengVIn 0.3.2-nightly commit=abcd",
         "Game build: retail (1234)",
         "Intimacy hooks placed: 12/13",
         "HOOK_BYTES_DIFFER live=90 expected=91 orig=92 path=<HOME> <HOME>",

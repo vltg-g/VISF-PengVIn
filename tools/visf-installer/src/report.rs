@@ -578,6 +578,29 @@ fn xdg_download_dir(home: &Path) -> Option<PathBuf> {
     (path.is_absolute() && path != home).then_some(path)
 }
 
+fn pengvin_compatibility(version: &str) -> String {
+    if version.to_ascii_lowercase().contains("nightly") {
+        return format!(
+            "WARNING: unsupported PengVIn build (PengVIn 0.3.2+ stable required)\nPengVIn {version}"
+        );
+    }
+    let base = version.split(['-', '+']).next().unwrap_or(version);
+    let mut parts = base.split('.').map(str::parse::<u64>);
+    match (parts.next(), parts.next(), parts.next(), parts.next()) {
+        (Some(Ok(0)), Some(Ok(3)), Some(Ok(2 | 3)), None) => {
+            format!("PengVIn {version} (compatible)")
+        }
+        (Some(Ok(major)), Some(Ok(minor)), Some(Ok(patch)), None)
+            if (major, minor, patch) > (0, 3, 3) =>
+        {
+            format!("PengVIn {version} (newer than tested; 0.3.2+ required)")
+        }
+        _ => format!(
+            "WARNING: unsupported PengVIn build (PengVIn 0.3.2+ stable required)\nPengVIn {version}"
+        ),
+    }
+}
+
 pub(crate) fn generate(job: &Job, home: &Path, user: &str) -> Result<(PathBuf, String)> {
     let target = job.target();
     let doc = manifest(&target.join("mod.toml"));
@@ -624,15 +647,7 @@ pub(crate) fn generate(job: &Job, home: &Path, user: &str) -> Result<(PathBuf, S
         format!("CONFLICTING MODS ENABLED: {}\n", conflicts.join(", "))
     };
     let pengvin_version = log_details.version.as_deref().unwrap_or("unknown");
-    let unsupported = if log_details
-        .version
-        .as_deref()
-        .is_some_and(|version| version != "0.3.2")
-    {
-        "WARNING: unsupported PengVIn build\n"
-    } else {
-        ""
-    };
+    let compatibility = pengvin_compatibility(pengvin_version);
     let commit = log_details.commit.as_deref().unwrap_or("unknown");
     let game_build = log_details.game_build.as_deref().unwrap_or("unknown");
     let failures = failures
@@ -645,7 +660,7 @@ pub(crate) fn generate(job: &Job, home: &Path, user: &str) -> Result<(PathBuf, S
     let report = format!(
         "{conflict_status}{warning}{summary}\nInstaller {} | OS {} {} | kernel {}\n\n\
         {LIB}: {lib}\nmod.toml: present={}, version={version}\npacks/: {packs} directories, {panims} .panim files\n\
-        {details}\n\nPengVIn & Hooks\n{unsupported}PengVIn version={pengvin_version} commit={commit}\nGame build: {game_build}\nIntimacy hooks placed: {hooks}\n{failures}\n\nMods (directory | version | status)\n{list}\n",
+        {details}\n\nPengVIn & Hooks\n{compatibility} commit={commit}\nGame build: {game_build}\nIntimacy hooks placed: {hooks}\n{failures}\n\nMods (directory | version | status)\n{list}\n",
         env!("CARGO_PKG_VERSION"),
         env::consts::OS,
         env::consts::ARCH,
@@ -695,6 +710,67 @@ pub(crate) fn generate(job: &Job, home: &Path, user: &str) -> Result<(PathBuf, S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pengvin_compatibility_distinguishes_tested_newer_and_unsupported_builds() {
+        for version in [
+            "0.3.2",
+            "0.3.3",
+            "0.3.2-hotfix",
+            "0.3.3-hotfix",
+            "0.3.3-hotfix.1",
+            "0.3.3+868b0c82",
+        ] {
+            assert_eq!(
+                pengvin_compatibility(version),
+                format!("PengVIn {version} (compatible)")
+            );
+        }
+        for version in ["0.3.4", "0.3.10", "0.4.0", "1.0.0", "0.3.4-hotfix"] {
+            assert_eq!(
+                pengvin_compatibility(version),
+                format!("PengVIn {version} (newer than tested; 0.3.2+ required)")
+            );
+        }
+        for version in [
+            "0.2.99",
+            "0.3.0",
+            "0.3.1",
+            "0.3.2-nightly",
+            "0.3.3-nightly",
+            "0.3.3-NIGHTLY",
+            "0.3.1-nightly",
+            "nightly",
+            "unknown",
+            "0.3",
+            "0.3.2.1",
+        ] {
+            assert_eq!(
+                pengvin_compatibility(version),
+                format!(
+                    "WARNING: unsupported PengVIn build (PengVIn 0.3.2+ stable required)\nPengVIn {version}"
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn log_details_preserve_pengvin_version_suffixes() {
+        for version in [
+            "0.3.2-hotfix",
+            "0.3.3-hotfix",
+            "0.3.3-hotfix.1",
+            "0.3.3+868b0c82",
+            "0.3.4-hotfix",
+            "0.3.3-nightly",
+            "0.3.3-NIGHTLY",
+        ] {
+            let mut details = LogDetails::default();
+            let line = format!("PengVIn version={version} commit=868b0c82");
+            details.observe(&line, &line.to_ascii_lowercase());
+            assert_eq!(details.version.as_deref(), Some(version));
+        }
+    }
 
     #[test]
     fn finds_nonempty_logs_in_absolute_xdg_and_default_state_directories() {

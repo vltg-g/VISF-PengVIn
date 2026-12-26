@@ -8,6 +8,9 @@ body:
       label: PengVIn version
       options:
         - 0.3.2 (stable)
+        - 0.3.3 (stable / hotfix)
+        - newer stable (0.3.2+ required)
+        - older than 0.3.2 (unsupported)
         - nightly (unsupported)
         - other/unknown
     validations:
@@ -17,7 +20,7 @@ body:
     attributes:
       label: Clean reproduction
       options:
-        - label: I reproduced the issue on a clean PengVIn 0.3.2 (stable) setup with all other mods disabled, including VISE, ViceHook, Kerosene, and Villain Wear.
+        - label: I reproduced the issue on a clean PengVIn 0.3.2+ (stable) setup with all other mods disabled, including VISE, ViceHook, Kerosene, and Villain Wear.
           required: true
   - type: textarea
     id: problem

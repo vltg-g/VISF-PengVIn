@@ -1,6 +1,6 @@
 # VISF Intimacy
 
-A port of the VISF Intimacy mod for PengVIn 0.3.2 (stable).
+A port of the VISF Intimacy mod for PengVIn 0.3.2+.
 
 **Default controls**
 

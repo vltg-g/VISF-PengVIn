@@ -1,5 +1,8 @@
 //! Native VISF settings panel. Only the script thread applies edits to VISF.
 //! The overlay resolves queued input against the same geometry and cursor as hover.
+use std::fs::{self, File};
+use std::io::{BufRead, BufReader};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -327,7 +330,63 @@ struct View<'a> {
     indices: &'a [usize],
 }
 
+fn pengvin_version_from_line(line: &str) -> Option<&str> {
+    // The startup banner names PengVIn before its whitespace-separated version field.
+    if !line
+        .split_whitespace()
+        .any(|field| field.eq_ignore_ascii_case("PengVIn"))
+    {
+        return None;
+    }
+    line.split_whitespace()
+        .find_map(|field| field.strip_prefix("version="))
+        .map(|value| value.trim_matches(['"', '\'', ',', ';']))
+        .filter(|value| !value.is_empty())
+}
+
+fn detect_pengvin_version() -> Option<String> {
+    let state = std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| {
+            std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state"))
+        })?;
+    let (_, path) = fs::read_dir(state.join("PengVIn/runs"))
+        .ok()?
+        .filter_map(|entry| {
+            let path = entry.ok()?.path();
+            if path.extension().is_none_or(|ext| ext != "log")
+                || path.to_string_lossy().ends_with(".kernel.log")
+            {
+                return None;
+            }
+            let meta = path.metadata().ok()?;
+            if !meta.is_file() || meta.len() == 0 {
+                return None;
+            }
+            Some((meta.modified().ok()?, path))
+        })
+        .max()?;
+    BufReader::new(File::open(path).ok()?)
+        .split(b'\n')
+        .map_while(Result::ok)
+        .find_map(|line| {
+            pengvin_version_from_line(&String::from_utf8_lossy(&line)).map(str::to_owned)
+        })
+}
+
+fn pengvin_version_label(version: Option<&str>) -> String {
+    match version {
+        None => "PengVIn unknown".to_owned(),
+        Some(version) if version.to_ascii_lowercase().contains("nightly") => {
+            format!("PengVIn {version}")
+        }
+        Some(version) => format!("PengVIn {version} (stable)"),
+    }
+}
+
 pub struct Menu {
+    pengvin_label: String,
     rows: Vec<Row>,
     tabs: [Vec<usize>; TAB_COUNT],
     titles: [&'static str; TAB_COUNT],
@@ -351,6 +410,7 @@ impl Menu {
             indices.sort_by_key(|&i| tab_order(rows[i].key()).1);
         }
         Self {
+            pengvin_label: pengvin_version_label(detect_pengvin_version().as_deref()),
             rows,
             tabs,
             titles: tab_titles(language),
@@ -877,6 +937,28 @@ impl Menu {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pengvin_version_labels() {
+        for (version, expected) in [
+            (Some("0.3.2"), "PengVIn 0.3.2 (stable)"),
+            (Some("0.3.3"), "PengVIn 0.3.3 (stable)"),
+            (Some("0.3.3-hotfix"), "PengVIn 0.3.3-hotfix (stable)"),
+            (Some("0.3.3-beta"), "PengVIn 0.3.3-beta (stable)"),
+            (Some("0.3.3+868b0c82"), "PengVIn 0.3.3+868b0c82 (stable)"),
+            (Some("0.3.3-nightly"), "PengVIn 0.3.3-nightly"),
+            (Some("0.3.3-NIGHTLY"), "PengVIn 0.3.3-NIGHTLY"),
+            (None, "PengVIn unknown"),
+        ] {
+            assert_eq!(pengvin_version_label(version), expected);
+            if let Some(version) = version {
+                let banner = format!("PengVIn        version=\"{version}\" commit=868b0c82");
+                assert_eq!(pengvin_version_from_line(&banner), Some(version));
+            }
+        }
+        assert_eq!(pengvin_version_from_line("PengVIn version="), None);
+        assert_eq!(pengvin_version_from_line("Other version=0.3.3"), None);
+    }
 
     #[test]
     fn menu_shortcut_is_a_single_click_target_above_the_keyboard_preset() {

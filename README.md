@@ -4,9 +4,9 @@
 
 > [!IMPORTANT]
 > 
-> **Target Runtime & Compatibility Warning:** This port targets **PengVIn** `0.3.2` **(stable)** with native mod ABI `1.8`. Unstable nightly builds are not supported (they can cause frozen/stacked characters without animation). Running VISF alongside other mods may cause bugs or hook conflicts — if you hit `HOOK_BYTES_DIFFER (2)` on `crSkeleton::PoseAndUpdateFused` (`+0x04DA5740`), disable Kerosene or other mods that raw-patch this address in **PengVIn Launcher → Mods** and restart the game.
+> **Target Runtime & Compatibility Warning:** This port targets **PengVIn 0.3.2+** (tested on 0.3.2–0.3.3) with native mod ABI `1.8`. Unstable nightly builds are not supported (they can cause frozen/stacked characters without animation). Running VISF alongside other mods may cause bugs or hook conflicts — if you hit `HOOK_BYTES_DIFFER (2)` on `crSkeleton::PoseAndUpdateFused` (`+0x04DA5740`), disable Kerosene or other mods that raw-patch this address in **PengVIn Launcher → Mods** and restart the game.
 >
-> **Mod Compatibility on PengVIn `0.3.2` (stable):**
+> **Mod Compatibility (PengVIn 0.3.2+):**
 > - **Villain Wear `v0.2.3-hotfix` — OK:** Chains through `DetoursApi`. Known minor issue: Lucia's body can reset as an NPC with `auto_undress` / `F9`.
 > - **ViceHook `0.29.2` — OK:** `46/46` hooks placed; only an `F4` keybind conflict.
 > - **VISE `0.9.7-pengvin.11` — OK:** `46/46` hooks placed; UI and phone work. `vise.anim.pose` is untested with the VISF plugin active.
@@ -186,9 +186,13 @@ Choose a language from the **Language** dropdown in `visf-installer`, the **Gene
 
 Check for **25 `pack.json` files** and **196 `.panim` files** under `visf-pengvin/packs/`. If an older source install reports *animation not found*, refresh the source and update the mod. The Launcher leaves game archives untouched.
 
+## Known Issues
+
+- Occasional dots/spots on skin: switch the in-game RT preset to Minimal and back to Full (no restart needed on PengVIn 0.3.3+; restart required on 0.3.2).
+
 ## Bug Reports
 
-Click **Export Bug Report** in `visf-installer` to save a ZIP with anonymized diagnostics and logs (automatically saved to your Downloads folder) and open the GitHub bug report template. Please include your PengVIn version (confirm reproduction on clean **`0.3.2` stable**) and review the ZIP before attaching it to your issue.
+Click **Export Bug Report** in `visf-installer` to save a ZIP with anonymized diagnostics and logs (automatically saved to your Downloads folder) and open the GitHub bug report template. Please include your PengVIn version (confirm reproduction on a clean **PengVIn 0.3.2+** stable setup) and review the ZIP before attaching it to your issue.
 
 ## Building from Source
 

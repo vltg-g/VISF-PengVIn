@@ -2,11 +2,10 @@
 use std::borrow::Cow;
 
 use super::{
-    BOTTOM_BAND, CENTER, FIRST_ROW, HEADER_BAND, HELP_BAND, HELP_HEADER, HELP_LINE, LIST_HEIGHT,
-    Language, MAX_HELP_LINES, Menu, Part, Rect, Row, VISIBLE, View, WARNING_BAND, WARNING_LINE,
-    WIDTH, Warnings,
     raster::{Align::*, Color, Panel},
-    split_line,
+    split_line, Language, Menu, Part, Rect, Row, View, Warnings, BOTTOM_BAND, CENTER, FIRST_ROW,
+    HEADER_BAND, HELP_BAND, HELP_HEADER, HELP_LINE, LIST_HEIGHT, MAX_HELP_LINES, VISIBLE,
+    WARNING_BAND, WARNING_LINE, WIDTH,
 };
 
 const VALUE_SIZE: f32 = 18.;
@@ -70,9 +69,14 @@ impl Panel<'_> {
             TEXT,
             Left,
         );
+        let version = concat!("v", env!("CARGO_PKG_VERSION"));
+        let version_area = Rect::new(242., 2., 120., 64.);
+        let version_width = self.width(version, self.px(16.)) / self.layout.scale;
+        self.text(version_area, version, 16., MUTED, Left);
+        let x = version_area.x + version_width.min(version_area.w) + 20.;
         self.text(
-            Rect::new(242., 2., 200., 64.),
-            concat!("v", env!("CARGO_PKG_VERSION")),
+            Rect::new(x, 2., WIDTH - 422. - 16. - x, 64.),
+            &menu.pengvin_label,
             16.,
             MUTED,
             Left,
