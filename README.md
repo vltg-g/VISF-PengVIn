@@ -22,12 +22,12 @@ VISF (VI Sex Framework) is a native pair and trio animation framework for an Xbo
 
 VISF supports all **13 languages** of the Xbox title. **English (`en`)** is the default and fallback. The other languages are Polish (`pl`), French (`fr`), German (`de`), Italian (`it`), Spanish (Spain, `es-ES`), Spanish (Mexico, `es-MX`), Brazilian Portuguese (`pt-BR`), Russian (`ru`), Japanese (`ja`), Korean (`ko`), Simplified Chinese (`zh-CN`), and Traditional Chinese (`zh-TW`).
 
-Choose a language from the **Language** dropdown in `visf-installer`, the **General** tab of the in-game `F4` settings menu, or under **PengVIn Launcher → Mods → Language** after the first launch. Restart the game to apply changes made in the Launcher.
+Choose a language from the **Language** dropdown in `visf-installer`, the **General** tab of the in-game `Shift+F4` settings menu, or under **PengVIn Launcher → Mods → Language** after the first launch. Restart the game to apply changes made in the Launcher.
 
 ## What's New in `v0.1.5-wip`
 
 - **Native file overlays (PengVIn ABI 1.8):** Optional texture patches are now generated as copies in `visf-pengvin/overlays/` instead of patching game archives in-place. The installer removes the corresponding overlay when a patch is unchecked on Install / Update.
-- **In-game Settings Menu:** Press `F4` to open the native VISF settings panel and `F4` or `Esc` to close it. Settings are organized into three tabs: **General**, **Keyboard & Mouse**, and **Controller**.
+- **In-game Settings Menu:** Press `Shift+F4` to open the native VISF settings panel and `Shift+F4` or `Esc` to close it. Settings are organized into three tabs: **General**, **Keyboard & Mouse**, and **Controller**.
 - **Version Display:** The current VISF version is shown in the in-game settings menu and in `visf-installer`.
 
 ## What's New in `v0.1.4-wip`
@@ -100,7 +100,7 @@ Choose a language from the **Language** dropdown in `visf-installer`, the **Gene
 - Skin-tone-matched `mr1` male NPC genitals (Caucasian, Deep Brown/Black, Olive/Latino, Fair/Asian) with 6-bone erection posing, 42-slot full strip, male-to-female cunnilingus/facesitting/69 oral tracking, 5 Lucia packs (46 positions), all 15 safehouses + multi-floor arrival, true native `REL_PLAYER_ALLY` + `CPedGroup` companion AI, and automatic Character-Swapped Mandy (`0x1EE1_EFB2` / `0x768F_20FB`) & Vicki (`0x0D0F_4C0D` / stage chest) anatomy detection.
 
 ### Configuration & Customizable Keybinds (`config/visf-pengvin.toml` / `intimacy-keys.ini`)
-- Open the native VISF settings panel with `F4` and close it with `F4` or `Esc`. Use its **General**, **Keyboard & Mouse**, and **Controller** tabs to configure VISF in-game. Settings are also available in **PengVIn Launcher → Mods** or via `config/visf-pengvin.toml` (settings sync automatically to `intimacy-keys.ini` on launch).
+- Open the native VISF settings panel with `Shift+F4` and close it with `Shift+F4` or `Esc`. Use its **General**, **Keyboard & Mouse**, and **Controller** tabs to configure VISF in-game. Settings are also available in **PengVIn Launcher → Mods** or via `config/visf-pengvin.toml` (settings sync automatically to `intimacy-keys.ini` on launch).
 - Live hot-reloading keybinds (~1.5s) supporting single keys, 2-input KB+M combos (`Ctrl+E`, `Alt+WheelUp`), mouse buttons (`LMB`/`RMB`/`MMB`/`Mouse4`/`Mouse5`), scroll wheel zoom (`WheelUp`/`WheelDown`), `Shift`/`Ctrl`/`Alt` modifier mapping via `key_down_shim`, `kb_move_mod` hold-to-move/rotate (`Shift` by default), and arbitrary 2-button controller combos (`LB+Y`, `LT+X`, `L3+Y`, plus PlayStation aliases via standard `ioPad` input; direct USB DualSense haptics, adaptive triggers, and rumble are not included).
 - **Device-Aware Native `CUiPrompt` Keycap Icons & Flag 13 Coexistence:** Renders real native keycap icons with zero fake bracket text, live-switching between KB+M keycaps and controller icons as you switch devices, plus native in-scene gameplay control lock (`CControlMgr::UpdateIdleCheck`).
 

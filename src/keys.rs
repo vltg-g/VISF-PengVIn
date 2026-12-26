@@ -7,7 +7,7 @@ use pengvin_mod::{
 use std::{fs, io, path::Path};
 
 const MENU_INI: &str = "visf-menu.ini";
-pub const DEFAULT: KeyChord = KeyChord::key(VK_F4);
+pub const DEFAULT: KeyChord = KeyChord::new(VK_F4, MOD_SHIFT);
 
 // Supplement intimacy's VK names with PengVIn and Kerosene spellings.
 fn vk(name: &str) -> Option<u8> {
@@ -167,6 +167,22 @@ pub fn save(host: Host, key: KeyChord) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_menu_chord_round_trips_and_existing_ini_wins() {
+        assert_eq!(DEFAULT, KeyChord::new(VK_F4, MOD_SHIFT));
+        assert_eq!(label(DEFAULT), "Shift+F4");
+        assert_eq!(parse_chord("Shift+F4"), Some(DEFAULT));
+        assert_eq!(
+            from_ini(&format!("menu_key={}\n", label(DEFAULT))),
+            Some(DEFAULT)
+        );
+        assert_eq!(
+            from_ini("menu_key=F4\n").unwrap_or(DEFAULT),
+            KeyChord::key(VK_F4)
+        );
+        assert_eq!(from_ini("").unwrap_or(DEFAULT), DEFAULT);
+    }
 
     #[test]
     fn migrate_only_usable_keyboard_chords() {

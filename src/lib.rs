@@ -13,22 +13,18 @@ fn ascii(text: &str) -> std::borrow::Cow<'_, str> {
 }
 
 fn startup_notice(language: Language, binding: KeyChord, failed: bool) -> String {
-    let ver = env!("CARGO_PKG_VERSION");
     let key = keys::label(binding);
-    let notice = match (language, failed) {
-        (Language::Polish, false) => format!("VISF v{ver} gotowy - menu: {key}"),
-        (_, false) => format!("VISF v{ver} ready - menu: {key}"),
-        (Language::Polish, true) => format!("VISF v{ver}: błąd hooka! Menu: {key}"),
-        (_, true) => format!("VISF v{ver}: hook error! Menu: {key}"),
+    let action = match language {
+        Language::Polish => "otwiera menu",
+        _ => "opens menu",
     };
-    // PengVIn fits by pixel width. At 800x600 even 50 characters can
-    // truncate a wide key name, so shorten the status before the chord.
-    if notice.chars().count() <= 46 {
-        notice
-    } else if failed {
-        format!("VISF v{ver} HOOK! {key}")
+    let status = if failed { "VISF hook!" } else { "VISF:" };
+    let notice = format!("{status} {key} {action}");
+    // Leave room for wide key names on the host's built-in HUD.
+    if failed && ascii(&notice).len() > 46 {
+        format!("Hook! {key} {action}")
     } else {
-        format!("VISF v{ver} Menu: {key}")
+        notice
     }
 }
 
@@ -36,29 +32,44 @@ fn startup_notice(language: Language, binding: KeyChord, failed: bool) -> String
 fn startup_toast_uses_the_active_shortcut_and_reports_hook_failure() {
     use pengvin_mod::input::{MOD_ALT, MOD_CTRL, MOD_SHIFT};
 
-    let ver = env!("CARGO_PKG_VERSION");
-    let wide = KeyChord::new(0x6a, MOD_SHIFT | MOD_ALT);
-    assert_eq!(
-        startup_notice(Language::Polish, wide, false),
-        format!("VISF v{ver} Menu: Shift+Alt+NumpadMul")
-    );
-    let key = KeyChord::new(b'K', MOD_CTRL);
-    for (lang, failed, status) in [
-        (Language::Polish, false, " gotowy - menu:"),
-        (Language::English, false, " ready - menu:"),
-        (Language::Polish, true, ": blad hooka! Menu:"),
-        (Language::English, true, ": hook error! Menu:"),
+    let wide = KeyChord::new(0x91, MOD_CTRL | MOD_SHIFT | MOD_ALT);
+    for (lang, failed, default_notice, wide_notice) in [
+        (
+            Language::English,
+            false,
+            "VISF: Shift+F4 opens menu",
+            "VISF: Ctrl+Shift+Alt+Scroll Lock opens menu",
+        ),
+        (
+            Language::Polish,
+            false,
+            "VISF: Shift+F4 otwiera menu",
+            "VISF: Ctrl+Shift+Alt+Scroll Lock otwiera menu",
+        ),
+        (
+            Language::English,
+            true,
+            "VISF hook! Shift+F4 opens menu",
+            "Hook! Ctrl+Shift+Alt+Scroll Lock opens menu",
+        ),
+        (
+            Language::Polish,
+            true,
+            "VISF hook! Shift+F4 otwiera menu",
+            "Hook! Ctrl+Shift+Alt+Scroll Lock otwiera menu",
+        ),
     ] {
         assert_eq!(
-            ascii(&startup_notice(lang, key, failed)),
-            format!("VISF v{ver}{status} Ctrl+K")
+            ascii(&startup_notice(lang, keys::DEFAULT, failed)),
+            default_notice
         );
+        assert_eq!(ascii(&startup_notice(lang, wide, failed)), wide_notice);
         for vk in (0..=255).filter(|&vk| keys::bindable(vk)) {
             let chord = KeyChord::new(vk, MOD_CTRL | MOD_SHIFT | MOD_ALT);
             let text = startup_notice(lang, chord, failed);
             let text = ascii(&text);
             assert!(
-                text.len() <= 50 && text.ends_with(&keys::label(chord)),
+                text.len() <= 50 && text.contains(&keys::label(chord)),
                 "{text}"
             );
             assert_eq!(text.to_ascii_lowercase().contains("hook"), failed);

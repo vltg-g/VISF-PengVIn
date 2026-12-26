@@ -241,10 +241,26 @@ mod tests {
     }
 
     #[test]
+    fn default_menu_conflicts_only_with_matching_modified_chords() {
+        let read = files(BOTH, "", "");
+        assert_eq!(detect(&read, DEFAULT, &[]), None);
+        assert_eq!(
+            detect(read, DEFAULT, &shortcuts()).as_deref(),
+            Some("Kerosene (F6, F7, F8, F9)")
+        );
+        let hotkeys = r#"[actions."vicehook:toggle_menu"]
+key = "Shift+F4""#;
+        assert_eq!(
+            detect(files(BOTH, hotkeys, ""), DEFAULT, &[]).as_deref(),
+            Some("ViceHook (Shift+F4)")
+        );
+    }
+
+    #[test]
     fn missing_overrides_use_defaults_for_enabled_mods_only() {
         let read = |path: &str| (path == "state.toml").then(|| BOTH.to_owned());
         assert_eq!(
-            detect(read, DEFAULT, &shortcuts()).as_deref(),
+            detect(read, KeyChord::key(VK_F4), &shortcuts()).as_deref(),
             Some("Kerosene (F4, F6, F7, F8, F9) | ViceHook (F4)")
         );
         let read = files("[enabled]\nvise=true\nvillain-wear=true", "", "");
@@ -277,7 +293,7 @@ mod tests {
             Some("other (Ctrl+F9, Pause) | VISE (Pause)")
         );
         assert_eq!(
-            detect(&read, DEFAULT, &[]).as_deref(),
+            detect(&read, KeyChord::key(VK_F4), &[]).as_deref(),
             Some("manifest-only (F4)")
         );
         assert_eq!(
@@ -301,7 +317,7 @@ mod tests {
         assert_eq!(
             detect(
                 read,
-                DEFAULT,
+                KeyChord::key(VK_F4),
                 &[KeyChord::new(0x6b, MOD_CTRL), KeyChord::key(VK_F7)]
             )
             .as_deref(),
@@ -319,7 +335,10 @@ mod tests {
                 "data/sample/settings.ini" => Some("menu_key=F4".into()),
                 _ => None,
             };
-            assert_eq!(scan(&packages, read, DEFAULT, &[]).as_deref(), expected);
+            assert_eq!(
+                scan(&packages, read, KeyChord::key(VK_F4), &[]).as_deref(),
+                expected
+            );
         }
     }
 
@@ -353,7 +372,7 @@ key = "0X91""#;
         assert_eq!(
             detect(
                 files(BOTH, "[broken", ini),
-                DEFAULT,
+                KeyChord::key(VK_F4),
                 &[
                     KeyChord::key(VK_F6),
                     KeyChord::key(VK_F9),
