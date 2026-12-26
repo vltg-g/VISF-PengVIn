@@ -3,15 +3,15 @@
 > **Work In Progress (WIP):** Unofficial Linux/PengVIn port of [`fxceless/VISF`](https://github.com/fxceless/VISF). Supports **BOTH playable protagonists** (Jason & Lucia — including Jason ↔ Lucia mutual intimacy & Character-Swapped Mandy & Vicki), the **Native Jack of Hearts Strip Club Job** (clock-in, solid stage unlock, real brass pole snapping with 9 grounded pole moves, off-stage tipping patrons, and fade-to-black 2F VIP booth private dances + VISF happy endings), **Club & Street Flirting ("Rizz")** with native rejection odds, **Real Crib Furniture** across 15 safehouses (beds, couches, chairs, tables, and kitchen counters), **Public & Alley Walls** anywhere in Leonida, **Parked Car Sex & Open Pickup Truck Beds**, **Pester** (50 women for Jason, the same women plus 12 men for Lucia), **Fappages** (10 female escorts for Jason / 10 male escorts or reversed incall for Lucia), **Contacts & WhatUp!** (Mandy & Lucia for Jason / 6 story males for Lucia), **Strangers**, and **196 pair and trio animations across 25 drop-in `.panim` packs**. More partners, story hooks, animation packs, and customization options will be added in future updates.
 
  
-> **Supported PengVIn Versions:** Works on **PengVIn 0.3.2+** — and **nightly**. Future nightly updates may occasionally break mods until updated.
+ **Supported PengVIn Versions:** Works on **PengVIn 0.3.2+** — and **nightly**. Future nightly updates may occasionally break mods until updated.
+
+ **Works Alongside:**
+- **Kerosene `0.15+`** — Compatible out of the box. If Kerosene's `auto` shortcuts overlap with `F6`–`F9`, rebind them or set them to `none` in Kerosene's `settings.ini`.
+- **Villain Wear `0.2.4+`**
+- **ViceHook `0.29.2+`**
+- **VISE `0.9.10+`** 
 >
-> **Works Alongside:**
-> - **Kerosene `0.15+`** — Compatible out of the box. If Kerosene's `auto` shortcuts overlap with `F6`–`F9`, rebind them or set them to `none` in Kerosene's `settings.ini`.
-> - **Villain Wear `0.2.4+`**
-> - **ViceHook `0.29.2+`**
-> - **VISE `0.9.10+`** 
->
->
+
 
 VISF (VI Sex Framework) is a native pair and trio animation framework for an Xbox title running on PengVIn (Linux) — built with native engine integration (zero savegame mutation, native PengVIn overlays, full keyboard, mouse, and controller support).
 
