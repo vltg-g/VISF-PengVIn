@@ -4,15 +4,15 @@
 
 > [!IMPORTANT]
 > 
-> **Target Runtime & Compatibility Warning:** This port targets **PengVIn 0.3.2+** (tested on 0.3.2–0.3.3) with native mod ABI `1.8`. Unstable nightly builds are not supported (they can cause frozen/stacked characters without animation). Running VISF alongside other mods may cause bugs or hook conflicts — if you hit `HOOK_BYTES_DIFFER (2)` on `crSkeleton::PoseAndUpdateFused` (`+0x04DA5740`), disable Kerosene or other mods that raw-patch this address in **PengVIn Launcher → Mods** and restart the game.
+> **Target Runtime & Compatibility Warning:** This port targets **PengVIn 0.3.2+** with native mod ABI `1.8`. Tested on stable `0.3.2` and `0.3.3`. Best-effort nightly detection was also tested on ABI `1.8`. Nightly builds are a moving target and can cause frozen/stacked characters without animation. Only stable builds are officially supported. If you hit `HOOK_BYTES_DIFFER (2)` on `crSkeleton::PoseAndUpdateFused` (`+0x04DA5740`), disable mods that raw-patch this address in **PengVIn Launcher → Mods** and restart the game.
 >
-> **Mod Compatibility (PengVIn 0.3.2+):**
-> - **Villain Wear `v0.2.3-hotfix` — OK:** Chains through `DetoursApi`. Known minor issue: Lucia's body can reset as an NPC with `auto_undress` / `F9`.
-> - **ViceHook `0.29.2` — OK:** `46/46` hooks placed; only an `F4` keybind conflict.
-> - **VISE `0.9.7-pengvin.11` — OK:** `46/46` hooks placed; UI and phone work. `vise.anim.pose` is untested with the VISF plugin active.
-> - **Kerosene `0.14.5-alpha-pengvin.3` — Conflict:** `bodyshape` raw-patches `0x144da5740` with `FF 25`, causing `HOOK_BYTES_DIFFER (2)` (`45/46` hooks placed). Scenes cannot start. Keybind conflicts: `F4`, `F6`–`F9`, `+`.
+> **Mod Compatibility (PengVIn 0.3.3 stable, `46/46` VISF hooks placed):**
+> - **Villain Wear `0.2.4` — OK:** Chains through `DetoursApi`.
+> - **ViceHook `0.29.2` — OK:** ViceMenu uses `F4` by default.
+> - **VISE `0.9.10` — OK:** UI and phone work. `vise.anim.pose` is untested with the VISF plugin active.
+> - **Kerosene `0.15.0-alpha-pengvin.1` — OK:** `bodyshape` now hooks `0x144da5740` via `DetoursApi`. No `HOOK_BYTES_DIFFER` in the tested session.
 >
-> To avoid the `F4` conflict with ViceHook or Kerosene, rebind the VISF menu in **PengVIn → Mods**. For `F6`–`F9`, check Kerosene's `auto` shortcuts in `settings.ini`.
+> The VISF menu defaults to `Shift+F4`. Rebind it in the **Keyboard & Mouse** tab or edit `menu_key` in `visf-menu.ini`. If Kerosene's `auto` shortcuts overlap with `F6`–`F9`, rebind them or set them to `none` in Kerosene's `settings.ini` (as tested).
 >
 > **No Support for Third-Party Mods or Upstream Issues:** Do not open Linux/PengVIn issues in the upstream repository. We also do not provide support or compatibility for other mods or external frameworks/loaders.
 
@@ -23,6 +23,14 @@ VISF (VI Sex Framework) is a native pair and trio animation framework for an Xbo
 VISF supports all **13 languages** of the Xbox title. **English (`en`)** is the default and fallback. The other languages are Polish (`pl`), French (`fr`), German (`de`), Italian (`it`), Spanish (Spain, `es-ES`), Spanish (Mexico, `es-MX`), Brazilian Portuguese (`pt-BR`), Russian (`ru`), Japanese (`ja`), Korean (`ko`), Simplified Chinese (`zh-CN`), and Traditional Chinese (`zh-TW`).
 
 Choose a language from the **Language** dropdown in `visf-installer`, the **General** tab of the in-game `Shift+F4` settings menu, or under **PengVIn Launcher → Mods → Language** after the first launch. Restart the game to apply changes made in the Launcher.
+
+## What's New in `v0.1.6-wip`
+
+- **Menu & controls:** Rebind `Shift+F4` in-game and see key conflicts as you edit. `EndScene` now defaults to `Backspace`. All 13 locales now describe `F8` as Quick Start with the nearest NPC.
+- **Settings:** VISF migrates settings to a private `visf-settings.toml`, leaving only language in PengVIn's mod configuration.
+- **Stability & animation:** Guarded against use-after-free on mod load failure and preserved body-scale `W` fields in `anchor_ped_matrix`.
+- **Diagnostics:** Added best-effort nightly detection and `VISF_SESSION_START` log markers. Clarified the `HOOK_BYTES_DIFFER` warning.
+- **`visf-installer`:** Detects system CJK fonts and falls back to Latin fonts with an installation hint.
 
 ## What's New in `v0.1.5-wip`
 
@@ -188,6 +196,7 @@ Check for **25 `pack.json` files** and **196 `.panim` files** under `visf-pengvi
 
 ## Known Issues
 
+- Custom character scaling may break animation alignment. Use default scale (`1.0`) for proper alignment.
 - Occasional dots/spots on skin: switch the in-game RT preset to Minimal and back to Full (no restart needed on PengVIn 0.3.3+; restart required on 0.3.2).
 
 ## Bug Reports

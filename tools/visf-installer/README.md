@@ -4,7 +4,7 @@ Build with `cargo build --release --locked` in this directory. Both sibling patc
 
 After building the mod and installer in release mode, run `bash tools/package-release.sh OUTPUT_DIRECTORY` from the repository root to create the release ZIP and tar.gz. Both include `packaging/README.md` as `visf-pengvin/README.md`.
 
-Place the executable beside the unpacked VISF-PengVIn v0.1.5-wip release folder. Its `packs/` directory contains 25 packs and 196 positions.
+Place the executable beside the unpacked VISF-PengVIn v0.1.6-wip release folder. Its `packs/` directory contains 25 packs and 196 positions.
 
 ```
 visf-installer
