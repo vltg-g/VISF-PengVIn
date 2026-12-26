@@ -14,7 +14,7 @@
 >
 > Need to change the VISF menu shortcut? Rebind it right inside the `Shift+F4` menu (**Keyboard & Mouse** tab).
 >
-> **No Support for Third-Party Mods or Upstream Issues:** Do not open Linux/PengVIn issues in the upstream repository. We also do not provide support or compatibility for other mods or external frameworks/loaders.
+> **No Support for Third-Party Mods or Upstream Issues:** Do not open Linux/PengVIn issues in the upstream repository. We also do not provide support for other mods or external frameworks/loaders.
 
 VISF (VI Sex Framework) is a native pair and trio animation framework for an Xbox title running on PengVIn (Linux) — built with native engine integration (zero savegame mutation, native PengVIn overlays, full keyboard, mouse, and controller support).
 
@@ -36,50 +36,22 @@ Choose a language from the **Language** dropdown in `visf-installer`, the **Gene
 - **Animation & stability fixes:** Improved character positioning during animations and fixed a stability issue if the mod fails to load.
 - **Installer font support:** Better support for Japanese, Korean, and Chinese systems — falls back to a readable font with a helpful hint if needed.
 
-## What's New in `v0.1.5-wip`
-
-- **Native file overlays (PengVIn ABI 1.8):** Optional texture patches are now generated as copies in `visf-pengvin/overlays/` instead of patching game archives in-place. The installer removes the corresponding overlay when a patch is unchecked on Install / Update.
-- **In-game Settings Menu:** Press `Shift+F4` to open the native VISF settings panel and `Shift+F4` or `Esc` to close it. Settings are organized into three tabs: **General**, **Keyboard & Mouse**, and **Controller**.
-- **Version Display:** The current VISF version is shown in the in-game settings menu and in `visf-installer`.
-
-## What's New in `v0.1.4-wip`
-
-- **PengVIn `0.3.2` (stable) support:** Updated target runtime checks, installer diagnostics, and documentation for `0.3.2`.
-- **`pengvin-mod` SDK `0.3.2` / ABI `1.8`:** Vendored SDK bumped to `0.3.2` (adds `HostApi` support for `PhoneApi` and `FilesApi`).
-- **Content unchanged:** Still ships **196 positions across 25 `.panim` packs**.
-
-## What's New in `v0.1.3-wip`
-
-- **16 new Foot Play positions:** Brings the full collection to **196 positions across 25 packs**:
-  - **Balance** (`foot_balance`) adds 14 positions for Jason and one woman, from *Raised Leg* through *Shoulder Rest*. Use Quick Start on level ground or use a bed.
-  - **Table** (`foot_edge`) adds *Table Edge* for the same pair. Use a supported table or kitchen counter.
-  - **Together** (`foot_tandem`) adds *Kneeling Kiss* for Lucia and one invited female guest.
-  - During a compatible scene, use **Next Pack** (`\` or `LB + X`) to reach the pack, then hold `LB` and press `D-pad Right` / `D-pad Left` (or `]` / `[`) to move between positions.
-- **18 new MFF trio positions:** Jason now has **23** positions with two female guests in one looping list starting from *Reverse Seat* (`LB + D-pad Right / Left` or `]` / `[`).
-- **Ambient NPC Propositions:** Lucia can receive offers from men on foot in clubs or on the street (negotiate a rate or wave them off — no car or dancing required). Jason can be approached by women in clubs (both opening lines get a +15 percentage point bonus when she initiates; follow-ups use the normal interest system). Mission and script-owned NPCs are skipped using short movement commands that expire cleanly when declined, cancelled, or disabled.
-  - **Defaults to OFF.** Enable `intimacy.ambient_propositions` in **PengVIn Launcher → Mods** or `config/visf-pengvin.toml`. Mission guards are verified on **PengVIn `0.3.2` (stable)**.
-- **Lucia Trio Alignment:** With two male guests, Lucia adjusts her reach to each guest in *Kneeling Together*, *Kneeling Turn*, and *Low Squat* (following the guest when sides swap). With two female guests, *Entwined*, *Three Together*, and *Close Embrace* have revised hand placement, head spacing, and floor contact. Thanks to `mxft` for `#124`.
-- **Phone message ordering (`Fappages`, `Pester`, `Mandy`):** Reversed insertion order across all chat states so the selectable reply / newest message sits at the bottom and history flows upward.
-- **Phone exit routing (`Fappages`, `Pester`):** Pressing `Escape` now returns cleanly to the phone app launcher instead of closing the phone or leaving an empty Messages screen. Contacts and WhatUp! keep their existing behavior.
-- **`NextPack` keybind:** Default is **`\` (Backslash) only** across all presets (`Insert` was removed to avoid colliding with PengVIn's built-in `Partial press` overlay; existing default INI entries migrate automatically). In the TKL preset, `NudgeTarget` moved to `N`.
-- **Diagnostics:** `HOOK_BYTES_DIFFER` now logs up to 16 bytes of `live=`, `expected=`, and `orig=`. Bug reports exported from `visf-installer` include PengVIn version/commit, game build, hook status, and detected conflicts, and save ZIPs to your Downloads folder.
-
 ## Current Features
 
 - **Multiple Guests & Trio** — Invite two compatible contacts across phone apps. With two compatible guests nearby and on foot, use **Spend Time**, **Quick Start** (`F8` / `LB + D-pad Up`), or **Use Bed** to choose **Pair**, **Trio**, or **Cancel**. Trio uses `threesome_mff` for Jason with two women, `threesome_mmf` for Lucia with two men, or `threesome_fff` for Lucia with two women. Lucia can also use `pair_ff` with an invited female companion. Stage and pack changes stay within the selected cast.
 - **Movable Cameras** — During a scene, tap `LB + RB` or `F6` to cycle to either POV or Cinematic Close-Up. Release the bumpers, then look around with the right stick and zoom with `LT / RT`. On PC, use the mouse and scroll wheel.
-- **Free Scene Movement** — On by default. Configure it in `config/visf-pengvin.toml` / **PengVIn Launcher → Mods** to move the whole scene through walls, furniture, and floors. With Whole Scene selected, press `RB + L3` or `Numpad 5` to reset.
-- **Partner Prompts** — Toggle **Jason & Lucia Prompts** in **PengVIn Launcher → Mods** / config to show or hide Spend Time and partner prompts at furniture, by walls, and inside or near parked cars (defaults to on). You can still send an invited partner home, use manual shortcuts, and interact with other contacts.
-- **Vocal Intensity** — Configurable in **PengVIn Launcher → Mods** or as `intimacy.vocal_intensity` in `config/visf-pengvin.toml` (`0` soft, `1` normal [default], `2` wild).
+- **Free Scene Movement** — On by default. Configure it in the `Shift+F4` menu / `visf-settings.toml` to move the whole scene through walls, furniture, and floors. With Whole Scene selected, press `RB + L3` or `Numpad 5` to reset.
+- **Partner Prompts** — Toggle **Jason & Lucia Prompts** in the `Shift+F4` menu / `visf-settings.toml` to show or hide Spend Time and partner prompts at furniture, by walls, and inside or near parked cars (defaults to on). You can still send an invited partner home, use manual shortcuts, and interact with other contacts.
+- **Vocal Intensity** — Configurable in the `Shift+F4` menu or as `intimacy.vocal_intensity` in `visf-settings.toml` (`0` soft, `1` normal [default], `2` wild).
 - **Physics Sliders & Wall Alignment** — Independent breast and buttock physics sliders from `0%` to `200%` in `5%` steps (legacy on/off settings migrate to `100%` and `0%`). Wall positions align automatically with the wall, with buttock movement capped at `45%` on *Wall Seduction*, *Wall Pinned & Lifted*, and *Wall Pressed From Behind*.
 
 ### Dedicated SFM First-Person POV Pack (`sfm_pov_pack`, 7 Positions) & Whole-Pack Skipping Hotkeys
 - Adds a standalone 7-stage First-Person POV pack (*SFM Doggy POV*, *Kneeling Blowjob POV*, *Mating Press POV*, *Cowgirl Ride POV*, *Reverse Cowgirl POV*, *Prone Bone POV*, *Standing Rear POV*).
 - **Scoped Auto-POV Camera:** Entering `sfm_pov_pack` saves your current 3rd-person camera mode, activates pose-aware SFM First-Person POV + automatic upper-body & chest-hair hiding (`BODYUPPERS` + chest/body hair hidden cleanly with zero obstruction), stays active while swiping through all 7 POV stages, and immediately restores your 3rd-person camera and upper body upon leaving the pack or exiting the scene.
-- **Instant Whole-Pack Skipping:** Jump whole packs anytime mid-scene with **`\` (Next Pack)** & **`Delete` (Previous Pack)** on keyboard, or `LB + X` / `L1 + Square` (Next Pack) & `LB + A` / `L1 + Cross` (Previous Pack) on controller (all customizable via `config/visf-pengvin.toml` / `intimacy-keys.ini`).
+- **Instant Whole-Pack Skipping:** Jump whole packs anytime mid-scene with **`\` (Next Pack)** & **`Delete` (Previous Pack)** on keyboard, or `LB + X` / `L1 + Square` (Next Pack) & `LB + A` / `L1 + Cross` (Previous Pack) on controller (all customizable via the `Shift+F4` menu / `intimacy-keys.ini`).
 
 ### Lucia Reversed Escort / Stripper Incall App & Apartment Client Shows (Lucia, Mandy & Vicki)
-- **Reversed Fappages Listing & Client Requests:** Play as Lucia (or Character-Swapped Mandy/Vicki) and open Fappages to manage your own live incall listing (Row 0: Standard $250–$450, VIP High-Roller $400–$750, or Paused) and accept any of 9 paying male clients via reversed WhatUp! chat (with ambient incoming client phone alerts; switch back to legacy Hire Male Escorts anytime in **PengVIn Launcher → Mods** / config via **Lucia Fappages Mode**).
+- **Reversed Fappages Listing & Client Requests:** Play as Lucia (or Character-Swapped Mandy/Vicki) and open Fappages to manage your own live incall listing (Row 0: Standard $250–$450, VIP High-Roller $400–$750, or Paused) and accept any of 9 paying male clients via reversed WhatUp! chat (with ambient incoming client phone alerts; switch back to legacy Hire Male Escorts anytime via **Lucia Fappages Mode** in the `Shift+F4` menu / `visf-settings.toml`).
 - **Apartment Pole Shows + Live 3D Cash Tips:** Approach your Crosstown apartment stripper pole with a paying client (`[Y / E] Dance on Pole for Client`) — he plays `makeitrain`, tosses live 3D `anm_paper` flying dollar bills, tips real Wallet cash (+$25–$75), and pays his full booking rate on completion (>= 8s).
 - **Private Floor / Twerk & Strip Shows (Works Without a Pole in Any Safehouse):** Press `[Y / E] Entertain <Name> (Dance / VIP)` (or `T` / `LB + D-Pad Down`) in any apartment or house to perform a private twerk & strip show for live 3D cash tips and full payout — no stripper pole required.
 - **Apartment Couch / Chair Lap Dances & Full VIP Upsell:** Use any safehouse couch or chair with a paying client to launch a native paired `1m_1f` Private Lap Dance (`[Y / E]` Next Move, `[X / G]` VIP Happy Ending +$250 / Strip, `[B]` Finish & Collect Cash) or jump straight into a Full VIP VISF Session for real persisted Wallet cash (zero deduction on Send Home).
@@ -88,7 +60,7 @@ Choose a language from the **Language** dropdown in `visf-installer`, the **Gene
 - **Clock-In & Outfit Choice:** Walk inside Jack of Hearts as Lucia (including Character-Swapped Mandy & Vicki) to clock in via a native 3-choice modal (*Put on Work Outfit* / *Keep Current Outfit* / *Not Now*), automatically clearing ambient stage pole dancers for your shift and restoring your original outfit cleanly on clock-out.
 - **Solid Standable & Jumpable Stage + Real Brass Pole Snapping:** Unlocks the main Jack of Hearts stage as a solid standable/jumpable surface (`ProcessPedBlockingVolumePushOut`, `IsJumpOrClimbBlocked`, `IsPosInRestrictedClimbZone`, and `VolumeLock` stage jump/climb bits), probes and caches the real physical brass pole cylinders (<= 0.060 m radius) and stage deck height, selects an open-deck approach yaw from any starting angle, and runs 9 grounded native flat-stage pole loops (`[Y / E]` Dance / Next Move, `[X / G]` Strip Top → Strip Naked → Restore, `[B]` Stop) with zero floating or floor clipping.
 - **Off-Stage Patrons & Native 3D Cash Tips:** Nearby male patrons gather around the stage perimeter (staying off the stage deck), cheer, toss native 3D `anm_paper` flying dollar bills, and credit real persisted cash tips straight into Lucia's wallet.
-- **Private Dances & VISF Happy Endings (2F VIP Booths):** Offer a Private Dance to any patron on shift for an immersive fade-to-black teleport to a real Jack of Hearts 2F VIP booth with seated patron, native lap-dance loop, optional Happy Ending upsell jumping straight into a full VISF paired scene, and a clean Leave Private Booth fade-back return to where you were last standing.
+- **Private Dances & VISF Happy Endings (2F VIP Booths):** Offer a Private Dance to any patron on shift for an immersive fade-to-black teleport to a real Jack of Hearts 2F VIP booth with seated patron, native lap-dance loop, optional Happy Ending upsell jumping straight into a full VISF paired scene, and a smooth fade back to your previous position when you select *Leave Private Booth*.
 
 ### Car Sex Refinements (Front Seat, Backseat & Car Hood)
 - Fixed Car Hood alignment so Lucia positions cleanly on top of the vehicle hood, and re-calibrated seated driver placement and per-vehicle roof/windshield/backseat clearance so heads and limbs stay cleanly inside smaller cabins and backseats.
@@ -111,8 +83,8 @@ Choose a language from the **Language** dropdown in `visf-installer`, the **Gene
 - Full playable Lucia support with automatic protagonist switching: when playing as Lucia, Contacts & WhatUp! unlocks 6 story male contacts (Dre'Quan, Boobie Ike, Brian Heder, Raul Bautista, Cal Hampton, Real Dimez), Fappages switches to the 10-man Men's Edition, and Pester switches to the 12-man roster (with `CONTACT_LUCIA` on the Match screen).
 - Skin-tone-matched `mr1` male NPC genitals (Caucasian, Deep Brown/Black, Olive/Latino, Fair/Asian) with 6-bone erection posing, 42-slot full strip, male-to-female cunnilingus/facesitting/69 oral tracking, 5 Lucia packs (46 positions), all 15 safehouses + multi-floor arrival, true native `REL_PLAYER_ALLY` + `CPedGroup` companion AI, and automatic Character-Swapped Mandy (`0x1EE1_EFB2` / `0x768F_20FB`) & Vicki (`0x0D0F_4C0D` / stage chest) anatomy detection.
 
-### Configuration & Customizable Keybinds (`config/visf-pengvin.toml` / `intimacy-keys.ini`)
-- Open the native VISF settings panel with `Shift+F4` and close it with `Shift+F4` or `Esc`. Use its **General**, **Keyboard & Mouse**, and **Controller** tabs to configure VISF in-game. Settings are also available in **PengVIn Launcher → Mods** or via `config/visf-pengvin.toml` (settings sync automatically to `intimacy-keys.ini` on launch).
+### Configuration & Customizable Keybinds (`Shift+F4` Menu / `visf-settings.toml` / `intimacy-keys.ini`)
+- Open the native VISF settings panel with `Shift+F4` and close it with `Shift+F4` or `Esc`. Only the language setting is available in **PengVIn Launcher → Mods** or `config/visf-pengvin.toml`. Use the **General**, **Keyboard & Mouse**, and **Controller** tabs in the `Shift+F4` menu for all other settings. VISF stores settings in `data/visf-pengvin/visf-settings.toml` and keybinds in `intimacy-keys.ini`.
 - Live hot-reloading keybinds (~1.5s) supporting single keys, 2-input KB+M combos (`Ctrl+E`, `Alt+WheelUp`), mouse buttons (`LMB`/`RMB`/`MMB`/`Mouse4`/`Mouse5`), scroll wheel zoom (`WheelUp`/`WheelDown`), `Shift`/`Ctrl`/`Alt` modifier mapping via `key_down_shim`, `kb_move_mod` hold-to-move/rotate (`Shift` by default), and arbitrary 2-button controller combos (`LB+Y`, `LT+X`, `L3+Y`, plus PlayStation aliases via standard `ioPad` input; direct USB DualSense haptics, adaptive triggers, and rumble are not included).
 - **Device-Aware Native `CUiPrompt` Keycap Icons & Flag 13 Coexistence:** Renders real native keycap icons with zero fake bracket text, live-switching between KB+M keycaps and controller icons as you switch devices, plus native in-scene gameplay control lock (`CControlMgr::UpdateIdleCheck`).
 
@@ -121,7 +93,7 @@ Choose a language from the **Language** dropdown in `visf-installer`, the **Gene
 - Real-time 3D spring-damper breast & booty jiggle physics (`SEC_L/R_Full_Breast`, `MH_L/R_Butt`, `BM_pelvisRear`) and male genital rig posing (`MH_C_PenisBase..Tip`).
 - Dynamic FaceEngine facial expressions (eye-gaze, eyelids, mouth/jaw, oral mouth-lock) and native in-game VOFX voice audio.
 - Scene Orbit & POV Camera (Game, Free Orbit, Jason POV, Partner POV, Cinematic Close-Up) with non-invasive raw mouse sharing.
-- **Whole-Scene Positioning & Clean HUD:** Move, lift, and rotate both actors together cleanly out of furniture/walls on controller (`RB` + sticks/D-Pad) or keyboard (`Numpad`), automatic `WorldProbe` floor/wall boundary clearance & lying-stage floor lift, stabilized SMH/SecMo hair physics, plus a **Scene Status Notifications** toggle in config for a clean HUD.
+- **Whole-Scene Positioning & HUD Visibility:** Move, lift, and rotate both actors together cleanly out of furniture/walls on controller (`RB` + sticks/D-Pad) or keyboard (`Numpad`), automatic `WorldProbe` floor/wall boundary clearance & lying-stage floor lift, stabilized SMH/SecMo hair physics, plus a **Scene Status Notifications** toggle in the `Shift+F4` menu.
 - **Atomic outfit stripping & restoration** — strips actors cleanly for scenes and restores every worn piece atomically on exit.
 
 ### 25 Included Drop-In `.panim` Animation Packs (196 Positions)
@@ -175,7 +147,7 @@ Choose a language from the **Language** dropdown in `visf-installer`, the **Gene
 - **Native Safehouse Prompts:** On foot at any safehouse near Mandy (or any Pester / Fappages companion), press the displayed native prompt key/button (e.g. `F` / `E` / `Y` for *Spend Time With*, `B` / `MOUSE3` / `X` for *Send Home* — respects custom bindings automatically). With two compatible guests nearby, *Spend Time* opens the native **Pair / Trio / Cancel** menu. Prompts hide inside vehicles so `F`/`Y` exits cars cleanly.
 
 ### Strangers on Jason's Phone (`card_grab` Capture)
-- Strangers is included in `libvisf_pengvin.so` with no separate setup required (falls back to the game path in PengVIn's `config.toml` when locating the phone archive). In **PengVIn Launcher → Mods** / `config/visf-pengvin.toml`, enable **Intimacy Framework** and **Strangers (Jason's Phone)** (off by default). Leave **Club & Street Flirting (Jason)** on to meet new contacts.
+- Strangers is included in `libvisf_pengvin.so` with no separate setup required (falls back to the game path in PengVIn's `config.toml` when locating the phone archive). In the `Shift+F4` menu / `visf-settings.toml`, enable **Intimacy Framework** and **Strangers (Jason's Phone)** (off by default). Leave **Club & Street Flirting (Jason)** on to meet new contacts.
 - After a successful flirt, open Strangers on Jason's phone. Like a card to message the contact through WhatUp! and invite her back in her saved outfit. Press `Y` or `Delete` twice on a card to remove it. Restart to reuse a deleted slot.
 - Up to 31 contacts and their portraits stay in the local `strangers` folder. Portraits are captured via `card_grab`. If capture fails, the contact stays saved without a new photo.
 
@@ -205,7 +177,7 @@ Check for **25 `pack.json` files** and **196 `.panim` files** under `visf-pengvi
 
 ## Bug Reports
 
-Click **Export Bug Report** in `visf-installer` to save a ZIP with anonymized diagnostics and logs (automatically saved to your Downloads folder) and open the GitHub bug report template. Please include your PengVIn version (confirm reproduction on a clean **PengVIn 0.3.2+** stable setup) and review the ZIP before attaching it to your issue.
+Click **Export Bug Report** in `visf-installer` to save a ZIP with anonymized diagnostics and logs (automatically saved to your Downloads folder) and open the GitHub bug report template. Please include your PengVIn version (please include whether you are on stable or nightly, and list any other installed mods) and review the ZIP before attaching it to your issue.
 
 ## Building from Source
 
@@ -235,10 +207,11 @@ VISF_TEST_LANGUAGE=pl cargo test --locked
 cargo test --locked --manifest-path tools/visf-installer/Cargo.toml
 ```
 
-## In-Game Controls (Customizable via `config/visf-pengvin.toml` / `intimacy-keys.ini`)
+## In-Game Controls (Customizable via `Shift+F4` Menu / `intimacy-keys.ini`)
 
 | Action | Keyboard | Controller |
 | --- | --- | --- |
+| Open VISF Settings Menu | `Shift+F4` | — |
 | Jack of Hearts Strip Club Shift (Clock In / Stage Pole / Private Dance / VIP Booth) | Native `CUiPrompt` (`E` / `G` / `B`) & Choice Modal | Native `CUiPrompt` (`Y` / `X` / `B`) & Choice Modal |
 | Lucia Street Twerk & Solicitation (Any Outdoor Street) | `T` (on foot outdoors as Lucia/Mandy/Vicki, no `Shift`/`Ctrl`/`Alt`, no active companion) | `LB + D-Pad Down` (rebind VI OBody if using both) |
 | Stripper Pole / Street Client Prompts | Native `CUiPrompt` (`E` / `G` / `B`) | Native `CUiPrompt` (`Y` / `X` / `B`) |
@@ -258,7 +231,7 @@ cargo test --locked --manifest-path tools/visf-installer/Cargo.toml
 | Move / Lift / Rotate Whole Scene | `Numpad 4/6/8/2/7/9`, `/` `*` (`Numpad 0` target, `5` reset) | Hold `RB` + Left Stick (move), `RB` + Right Stick/D-Pad (height & rotate), `RB` + `L3`/`R3` (reset) |
 | Cycle Undress Level | `F9` | `LB + Y` |
 | Adjust Erection Angle | `Numpad 1` / `3` | — |
-| Hide Scene Status Notifications | `config/visf-pengvin.toml` / PengVIn Launcher | `config/visf-pengvin.toml` / PengVIn Launcher |
+| Hide Scene Status Notifications | `Shift+F4` menu / `visf-settings.toml` | `Shift+F4` menu / `visf-settings.toml` |
 | End Scene Cleanly | `Backspace` | `LB + B` |
 
 > **`NextPack` note:** `Insert` is intentionally not bound by default because PengVIn uses `Insert` for its built-in `Partial press` overlay. Use `\` (Backslash) to jump to the next pack (in the TKL preset, `NudgeTarget` moved to `N`).  
