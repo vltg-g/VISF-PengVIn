@@ -2,6 +2,8 @@
 
 Build with `cargo build --release --locked` in this directory. Both sibling patcher crates are linked into `target/release/visf-installer`. Run `cargo test --release` for isolated unit tests under /tmp.
 
+After building the mod and installer in release mode, run `bash tools/package-release.sh OUTPUT_DIRECTORY` from the repository root to create the release ZIP and tar.gz. Both include `packaging/README.md` as `visf-pengvin/README.md`.
+
 Place the executable beside the unpacked VISF-PengVIn v0.1.5-wip release folder. Its `packs/` directory contains 25 packs and 196 positions.
 
 ```
@@ -10,7 +12,7 @@ visf-pengvin/
   libvisf_pengvin.so
   mod.toml
   packs/
-  README.md                 (optional)
+  README.md                 (Launcher mod card; optional for older bundles)
   config/visf-pengvin.toml  (optional)
 ```
 
