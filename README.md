@@ -4,15 +4,15 @@
 
 > [!IMPORTANT]
 > 
-> **Target Runtime & Compatibility Warning:** This port targets **PengVIn 0.3.2+** with native mod ABI `1.8`. Tested on stable `0.3.2` and `0.3.3`. Best-effort nightly detection was also tested on ABI `1.8`. Nightly builds are a moving target and can cause frozen/stacked characters without animation. Only stable builds are officially supported. If you hit `HOOK_BYTES_DIFFER (2)` on `crSkeleton::PoseAndUpdateFused` (`+0x04DA5740`), disable mods that raw-patch this address in **PengVIn Launcher → Mods** and restart the game.
+> **Supported PengVIn Versions:** Works on **PengVIn 0.3.2+** — both **stable** (`0.3.2`–`0.3.3`) and **nightly** (`0.3.3`, tested on `2a07e65b`). Future nightly updates may occasionally break mods until updated.
 >
-> **Mod Compatibility (PengVIn 0.3.3 stable, `46/46` VISF hooks placed):**
-> - **Villain Wear `0.2.4` — OK:** Chains through `DetoursApi`.
-> - **ViceHook `0.29.2` — OK:** ViceMenu uses `F4` by default.
-> - **VISE `0.9.10` — OK:** UI and phone work. `vise.anim.pose` is untested with the VISF plugin active.
-> - **Kerosene `0.15.0-alpha-pengvin.1` — OK:** `bodyshape` now hooks `0x144da5740` via `DetoursApi`. No `HOOK_BYTES_DIFFER` in the tested session.
+> **Works Alongside:**
+> - **Kerosene `0.15+`** — Compatible out of the box (tested on `0.15.0-alpha-pengvin.1`). If Kerosene's `auto` shortcuts overlap with `F6`–`F9`, rebind them or set them to `none` in Kerosene's `settings.ini`.
+> - **Villain Wear `0.2.4+`** — Compatible.
+> - **ViceHook `0.29.2`** — Compatible (opens with `F4`; VISF uses `Shift+F4`).
+> - **VISE `0.9.10`** — Compatible (`vise.anim.pose` hasn't been tested with VISF active).
 >
-> The VISF menu defaults to `Shift+F4`. Rebind it in the **Keyboard & Mouse** tab or edit `menu_key` in `visf-menu.ini`. If Kerosene's `auto` shortcuts overlap with `F6`–`F9`, rebind them or set them to `none` in Kerosene's `settings.ini` (as tested).
+> Need to change the VISF menu shortcut? Rebind it right inside the `Shift+F4` menu (**Keyboard & Mouse** tab).
 >
 > **No Support for Third-Party Mods or Upstream Issues:** Do not open Linux/PengVIn issues in the upstream repository. We also do not provide support or compatibility for other mods or external frameworks/loaders.
 
@@ -26,11 +26,15 @@ Choose a language from the **Language** dropdown in `visf-installer`, the **Gene
 
 ## What's New in `v0.1.6-wip`
 
-- **Menu & controls:** Rebind `Shift+F4` in-game and see key conflicts as you edit. `EndScene` now defaults to `Backspace`. All 13 locales now describe `F8` as Quick Start with the nearest NPC.
-- **Settings:** VISF migrates settings to a private `visf-settings.toml`, leaving only language in PengVIn's mod configuration.
-- **Stability & animation:** Guarded against use-after-free on mod load failure and preserved body-scale `W` fields in `anchor_ped_matrix`.
-- **Diagnostics:** Added best-effort nightly detection and `VISF_SESSION_START` log markers. Clarified the `HOOK_BYTES_DIFFER` warning.
-- **`visf-installer`:** Detects system CJK fonts and falls back to Latin fonts with an installation hint.
+- **Compatible with other popular mods:** Now works alongside **Kerosene `0.15+`**, **VISE**, **ViceHook**, and **Villain Wear `0.2.4+`** out of the box.
+- **PengVIn stable & nightly support:** Tested and working on both **PengVIn `0.3.2`–`0.3.3` stable** and **`0.3.3` nightly**.
+- **Redesigned `Shift+F4` settings menu:** Cleaner layout, sharper text, warnings and controls help moved to the top, and proper scaling across screen resolutions. The header now shows your PengVIn version (`stable` / `nightly`).
+- **Custom menu shortcut & conflict hints:** The default shortcut moved from `F4` to **`Shift+F4`** to avoid overlapping with other mods. You can rebind it right in the menu and see conflicting keys from other mods as you edit.
+- **Updated scene shortcut:** **End Scene** now defaults to **`Backspace`** (still `LB+B` on controller).
+- **Startup notification:** A short notice appears once your character finishes loading, so you know VISF is ready.
+- **Cleaner text in all 13 languages:** Fixed the `F8` description (Quick Start with the nearest NPC) and removed leftover Windows-only references across all translations.
+- **Animation & stability fixes:** Improved character positioning during animations and fixed a stability issue if the mod fails to load.
+- **Installer font support:** Better support for Japanese, Korean, and Chinese systems — falls back to a readable font with a helpful hint if needed.
 
 ## What's New in `v0.1.5-wip`
 
