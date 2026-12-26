@@ -267,7 +267,7 @@ scene_position_reset = "場景位置已重設"
 scene_actor_reset = "角色位置已重設"
 
 launcher_enabled_label = "親密互動框架"
-launcher_enabled_help = "啟用雙人動畫框架（Mandy 水槽劇情後按 F7，在 Mandy/NPC 附近按 F8 重播，[ ] 切換階段，F6 鏡頭，Backspace 退出）。"
+launcher_enabled_help = "啟用雙人動畫框架（Mandy 水槽劇情後按 F7，在 Mandy/NPC 附近按 F8 啟動場景，[ ] 切換階段，F6 鏡頭，Backspace 退出）。"
 launcher_vocal_intensity_label = "呻吟強度"
 launcher_vocal_intensity_help = "柔和：保留原版語音。普通：場景升溫時偶爾加入反應聲。狂野：更早、更頻繁地加入。"
 launcher_vocal_soft = "柔和"

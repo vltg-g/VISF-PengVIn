@@ -268,7 +268,7 @@ scene_position_reset = "Posición de escena restablecida"
 scene_actor_reset = "Posición del actor restablecida"
 
 launcher_enabled_label = "Framework de Intimidad"
-launcher_enabled_help = "Activa el framework de animaciones en pareja (F7 después del lavabo de Mandy, F8 repetir cerca de Mandy/NPC, [ ] etapas, F6 cámara, Backspace salir)."
+launcher_enabled_help = "Activa el framework de animaciones en pareja (F7 después del lavabo de Mandy, F8 iniciar escena cerca de Mandy/NPC, [ ] etapas, F6 cámara, Backspace salir)."
 launcher_vocal_intensity_label = "Intensidad vocal"
 launcher_vocal_intensity_help = "Suave mantiene las voces originales. Normal agrega reacciones ocasionales conforme la escena se pone intensa. Salvaje las agrega antes y más seguido."
 launcher_vocal_soft = "Suave"

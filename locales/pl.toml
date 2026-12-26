@@ -309,7 +309,7 @@ scene_position_reset = "Przywrócono pozycję sceny"
 scene_actor_reset = "Przywrócono pozycję postaci"
 
 launcher_enabled_label = "Sceny intymne"
-launcher_enabled_help = "Włącza animacje dla par. F7 po naprawie zlewu Mandy, F8 powtarza scenę przy Mandy lub NPC, [ ] zmieniają etap, F6 zmienia kamerę, Backspace kończy scenę."
+launcher_enabled_help = "Włącza animacje dla par. F7 po naprawie zlewu Mandy, F8 uruchamia scenę przy Mandy lub NPC, [ ] zmieniają etap, F6 zmienia kamerę, Backspace kończy scenę."
 launcher_vocal_intensity_label = "Intensywność reakcji głosowych"
 launcher_vocal_intensity_help = "Łagodna zachowuje dotychczasowe głosy. Normalna dodaje sporadyczne reakcje w miarę rozwoju sceny. Intensywna włącza je wcześniej i częściej."
 launcher_vocal_soft = "Łagodna"

@@ -267,7 +267,7 @@ scene_position_reset = "Position de la scène réinitialisée"
 scene_actor_reset = "Position de l'acteur réinitialisée"
 
 launcher_enabled_label = "Framework d'intimité"
-launcher_enabled_help = "Active le framework d'animations en duo (F7 après l'évier de Mandy, F8 pour rejouer près de Mandy/PNJ, [ ] étapes, F6 caméra, Backspace quitter)."
+launcher_enabled_help = "Active le framework d'animations en duo (F7 après l'évier de Mandy, F8 pour lancer une scène près de Mandy/PNJ, [ ] étapes, F6 caméra, Backspace quitter)."
 launcher_vocal_intensity_label = "Intensité vocale"
 launcher_vocal_intensity_help = "Doux garde les voix d'origine. Normal ajoute des réactions occasionnelles quand la scène chauffe. Sauvage les ajoute plus tôt et plus souvent."
 launcher_vocal_soft = "Doux"

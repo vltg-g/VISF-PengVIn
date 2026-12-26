@@ -267,7 +267,7 @@ scene_position_reset = "씬 위치 초기화됨"
 scene_actor_reset = "액터 위치 초기화됨"
 
 launcher_enabled_label = "친밀 프레임워크"
-launcher_enabled_help = "페어 애니메이션 프레임워크 활성화 (맨디 싱크대 이후 F7, 맨디/NPC 근처에서 F8 재생, [ ] 단계, F6 카메라, Backspace 종료)."
+launcher_enabled_help = "페어 애니메이션 프레임워크 활성화 (맨디 싱크대 이후 F7, 맨디/NPC 근처에서 F8로 장면 시작, [ ] 단계, F6 카메라, Backspace 종료)."
 launcher_vocal_intensity_label = "신음 강도"
 launcher_vocal_intensity_help = "약하게: 원래 목소리 유지. 보통: 씬이 달아오르면 가끔 반응 추가. 격렬: 더 이르고 자주 반응."
 launcher_vocal_soft = "약하게"

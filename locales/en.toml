@@ -309,7 +309,7 @@ scene_position_reset = "Scene position reset"
 scene_actor_reset = "Actor position reset"
 
 launcher_enabled_label = "Intimacy Framework"
-launcher_enabled_help = "Enable paired animation framework (F7 after Mandy's sink, F8 replay near Mandy/NPC, [ ] stages, F6 camera, Backspace exit)."
+launcher_enabled_help = "Enable paired animation framework (F7 after Mandy's sink, F8 starts a scene near Mandy/NPC, [ ] stages, F6 camera, Backspace exit)."
 launcher_vocal_intensity_label = "Vocal Intensity"
 launcher_vocal_intensity_help = "Soft keeps the original voices. Normal adds occasional reactions as scenes heat up. Wild adds them earlier and more often."
 launcher_vocal_soft = "Soft"
