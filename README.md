@@ -12,7 +12,7 @@
 > - **VISE `0.9.7-pengvin.11` — OK:** `46/46` hooks placed; UI and phone work. `vise.anim.pose` is untested with the VISF plugin active.
 > - **Kerosene `0.14.5-alpha-pengvin.3` — Conflict:** `bodyshape` raw-patches `0x144da5740` with `FF 25`, causing `HOOK_BYTES_DIFFER (2)` (`45/46` hooks placed). Scenes cannot start. Keybind conflicts: `F4`, `F6`–`F9`, `+`.
 >
-> To avoid the `F4` conflict with ViceHook or Kerosene, rebind the VISF menu in **PengVIn → Mods**. For `F6`–`F9`, check Kerosene’s `auto` shortcuts in `settings.ini`.
+> To avoid the `F4` conflict with ViceHook or Kerosene, rebind the VISF menu in **PengVIn → Mods**. For `F6`–`F9`, check Kerosene's `auto` shortcuts in `settings.ini`.
 >
 > **No Support for Third-Party Mods or Upstream Issues:** Do not open Linux/PengVIn issues in the upstream repository. We also do not provide support or compatibility for other mods or external frameworks/loaders.
 
