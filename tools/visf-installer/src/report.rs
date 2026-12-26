@@ -21,7 +21,7 @@ pub fn export(job: &Job, home: &Path, log: &mut dyn FnMut(&str)) -> Result<()> {
     log(&url);
     log(&format!(
         "{}: {}",
-        job.language.catalog().installer_report_saved,
+        job.text().installer_report_saved,
         path.display()
     ));
     // Opening the form is optional. No log or archive is uploaded.

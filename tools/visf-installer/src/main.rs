@@ -1,3 +1,4 @@
+mod cjk;
 mod install;
 mod report;
 #[cfg(test)]
@@ -6,9 +7,10 @@ mod tests;
 use eframe::egui::{self, Color32, RichText};
 use install::{Job, detect};
 use std::{
-    env,
+    env, fs,
     path::PathBuf,
     sync::mpsc::{self, Receiver, TryRecvError},
+    time::Duration,
 };
 use visf_locales::Language;
 
@@ -41,6 +43,7 @@ fn main() -> eframe::Result {
                     .to_owned(),
                 selected: [true, false, false],
                 language: Language::default(),
+                cjk: cjk::Fonts::load(&cc.egui_ctx),
             };
             let mut visuals = egui::Visuals::dark();
             visuals.panel_fill = BG;
@@ -60,6 +63,10 @@ fn main() -> eframe::Result {
                 rx: None,
                 lines: vec![],
                 failed: false,
+                font_command: fs::read_to_string("/etc/os-release")
+                    .ok()
+                    .and_then(|release| cjk::install_command(&release)),
+                copied_until: 0.,
             }))
         }),
     )
@@ -79,9 +86,38 @@ struct App {
     rx: Option<Receiver<Event>>,
     lines: Vec<String>,
     failed: bool,
+    font_command: Option<&'static str>,
+    copied_until: f64,
 }
 
 impl App {
+    fn font_hint(&mut self, ui: &mut egui::Ui) {
+        if !self.job.cjk.missing(self.job.language) {
+            return;
+        }
+        let Some(command) = self.font_command else {
+            ui.small("Install Noto Sans CJK (noto-fonts-cjk) and restart the installer.");
+            return;
+        };
+        ui.horizontal(|ui| {
+            ui.small("CJK font");
+            ui.label(RichText::new(command).monospace().size(13.));
+            let now = ui.input(|i| i.time);
+            let label = if now < self.copied_until {
+                ui.ctx()
+                    .request_repaint_after(Duration::from_secs_f64(self.copied_until - now));
+                "Copied"
+            } else {
+                "Copy"
+            };
+            if ui.small_button(label).clicked() {
+                ui.ctx().copy_text(command.to_owned());
+                self.copied_until = now + 2.;
+                ui.ctx().request_repaint();
+            }
+        });
+    }
+
     fn start(&mut self, ctx: egui::Context, action: Action) {
         let job = self.job.clone();
         let home = self.home.clone();
@@ -110,7 +146,7 @@ impl App {
         self.rx = None;
         self.failed = result.is_err();
         self.lines.push(match result {
-            Ok(()) => self.job.language.catalog().installer_completed.to_owned(),
+            Ok(()) => self.job.text().installer_completed.to_owned(),
             Err(e) => format!("{e:#}"),
         });
     }
@@ -120,9 +156,9 @@ impl App {
             match rx.try_recv() {
                 Ok(Event::Line(line)) => self.lines.push(line),
                 Ok(Event::Done(result)) => self.finish(result),
-                Err(TryRecvError::Disconnected) => self.finish(Err(anyhow::anyhow!(
-                    self.job.language.catalog().installer_stopped
-                ))),
+                Err(TryRecvError::Disconnected) => {
+                    self.finish(Err(anyhow::anyhow!(self.job.text().installer_stopped)))
+                }
                 Err(TryRecvError::Empty) => break,
             }
         }
@@ -144,9 +180,9 @@ impl eframe::App for App {
             if ctx.input(|i| i.viewport().close_requested()) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             }
-            ctx.request_repaint_after(std::time::Duration::from_millis(200));
+            ctx.request_repaint_after(Duration::from_millis(200));
         }
-        let ui_text = self.job.language.catalog();
+        let ui_text = self.job.text();
         egui::TopBottomPanel::bottom("report")
             .frame(
                 egui::Frame::new()
@@ -173,28 +209,30 @@ impl eframe::App for App {
                 ui.spacing_mut().button_padding = egui::vec2(12., 6.);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("VISF-PengVIn").size(25.).strong());
-                    ui.label(
-                        RichText::new(self.job.language.catalog().installer_title)
-                            .size(18.)
-                            .color(MINT),
-                    );
+                    ui.label(RichText::new(ui_text.installer_title).size(18.).color(MINT));
                     ui.label(format!("v{}", env!("CARGO_PKG_VERSION")));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.add_enabled_ui(!busy, |ui| {
                             egui::ComboBox::from_id_salt("language")
-                                .selected_text(self.job.language.installer_name())
+                                .selected_text(self.job.cjk.name(self.job.language))
                                 .show_ui(ui, |ui| {
                                     for &language in Language::ALL {
-                                        ui.selectable_value(
-                                            &mut self.job.language,
-                                            language,
-                                            language.installer_name(),
-                                        );
+                                        if ui
+                                            .selectable_value(
+                                                &mut self.job.language,
+                                                language,
+                                                self.job.cjk.name(language),
+                                            )
+                                            .changed()
+                                        {
+                                            self.copied_until = 0.;
+                                        }
                                     }
                                 });
                         });
                     });
                 });
+                self.font_hint(ui);
                 egui::ScrollArea::vertical().id_salt("body").show(ui, |ui| {
                     ui.add_enabled_ui(!busy, |ui| {
                         card().show(ui, |ui| {

@@ -56,9 +56,19 @@ pub struct Job {
     pub source: PathBuf,
     pub selected: [bool; 3],
     pub language: Language,
+    pub cjk: crate::cjk::Fonts,
 }
 
 impl Job {
+    // Keep the selected mod language even when the installer needs English labels.
+    pub fn text(&self) -> &'static visf_locales::Catalog {
+        if self.cjk.missing(self.language) {
+            Language::English.catalog()
+        } else {
+            self.language.catalog()
+        }
+    }
+
     pub fn target(&self) -> PathBuf {
         self.mods_root.join(MOD_ID)
     }
@@ -76,7 +86,7 @@ impl Job {
     }
 
     pub fn run(&self, log: &mut dyn FnMut(&str)) -> Result<()> {
-        let text = self.language.catalog();
+        let text = self.text();
         let [install, ui, skin] = self.selected;
         ensure!(self.can_run(), text.installer_select_component);
         if ui || skin {
@@ -124,7 +134,7 @@ impl Job {
     }
 
     fn install(&self, log: &mut dyn FnMut(&str)) -> Result<()> {
-        let text = self.language.catalog();
+        let text = self.text();
         let src = ["mod", MOD_ID, "."]
             .map(|p| self.source.join(p))
             .into_iter()
@@ -178,11 +188,8 @@ impl Job {
             &template
         };
         let configs = [
-            (
-                &local,
-                stage_config(stage.path(), local_source, self.language)?,
-            ),
-            (&active, stage_config(stage.path(), &active, self.language)?),
+            (&local, stage_config(stage.path(), local_source, self)?),
+            (&active, stage_config(stage.path(), &active, self)?),
         ];
         for cfg in [&local, &active, &schema] {
             if cfg.try_exists()? {
@@ -256,23 +263,19 @@ fn validate_destination(root: &Path, rel: &Path) -> Result<()> {
     Ok(())
 }
 
-fn stage_config(dir: &Path, source: &Path, language: Language) -> Result<tempfile::NamedTempFile> {
+fn stage_config(dir: &Path, source: &Path, job: &Job) -> Result<tempfile::NamedTempFile> {
     use std::io::Write;
     use toml_edit::{DocumentMut, Item, Value};
 
     let mut doc = if source.try_exists()? {
         fs::read_to_string(source)?
             .parse::<DocumentMut>()
-            .with_context(|| {
-                language
-                    .catalog()
-                    .installer_invalid_config(source.display())
-            })?
+            .with_context(|| job.text().installer_invalid_config(source.display()))?
     } else {
         DocumentMut::new()
     };
 
-    let index = i64::from(language.index());
+    let index = i64::from(job.language.index());
     let mut value = Value::from(index);
     if let Some(previous) = doc.get(LANGUAGE_KEY) {
         let old = previous

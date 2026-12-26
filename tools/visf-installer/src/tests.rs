@@ -11,6 +11,7 @@ fn fixture() -> (TempDir, Job) {
         source: dir.path().join("bundle"),
         selected: [true, false, false],
         language: Language::default(),
+        cjk: Default::default(),
     };
     fs::create_dir(&job.game).unwrap();
     let src = job.source.join("mod");
