@@ -5,7 +5,7 @@ mod menu;
 mod portrait_capture;
 mod portrait_probe;
 use language::Language;
-use menu::{Menu, Row};
+use menu::Menu;
 
 // Only the host's built-in UI font needs transliteration. Keep the canvas and catalog Unicode.
 fn ascii(text: &str) -> std::borrow::Cow<'_, str> {
@@ -107,7 +107,7 @@ fn generic_modifiers_check_both_left_and_right_win32_codes() {
 
 #[test]
 fn saved_keybind_choice_syncs_to_ini_and_stale_preset_keeps_ini() {
-    // Clean install: no saved config yet, so every choice registers at its current value.
+    // Clean install: no saved config yet, use the current values.
     assert_eq!(keybind_sync_decision(0, 0), ChoiceSync::Noop);
     assert_eq!(layout_sync_decision(0, 0, false), ChoiceSync::Noop);
     assert_eq!(layout_sync_decision(0, 0, true), ChoiceSync::Noop);
@@ -129,29 +129,7 @@ fn keybind_and_layout_choices_are_classified_by_config_key() {
     assert!(!is_layout_choice("intimacy.key_move_mod"));
 }
 
-#[test]
-fn legacy_config_switches_migrate_to_slider_percentages() {
-    let entry = Slider {
-        key: "intimacy.breast_physics",
-        label: "",
-        help: "",
-        min: 0,
-        max: 200,
-        step: 5,
-        legacy_on: 100,
-        get: || 100,
-        set: |_| {},
-    };
-    for (saved, expected) in [("true", Some(100)), ("false", Some(0)), ("75", None)] {
-        let config = toml_edit::Document::parse(format!("\"{}\" = {saved}", entry.key)).unwrap();
-        assert_eq!(legacy_slider_percent(&entry, &config), expected);
-    }
-    assert_eq!(slider_percent(&entry, 78), 80);
-    assert_eq!(slider_percent(&entry, i64::MAX), 200);
-}
-
 use std::fmt;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, Once, OnceLock, RwLock};
@@ -159,7 +137,6 @@ use std::sync::{Mutex, Once, OnceLock, RwLock};
 use bbc_mods::host::PadSnapshot;
 use bbc_mods::switches::{ChoiceEntry, Slider, SwitchEntry};
 use pengvin_mod::actions::KeyChord;
-use pengvin_mod::config::ConfigId;
 use pengvin_mod::detours::{
     DetourDesc, HOOK_BUSY, HOOK_BYTES_DIFFER, HOOK_INVALID, HOOK_NO_MEMORY, HOOK_NOT_FOUND,
     HOOK_OK, HOOK_TAKEN, HOOK_UNSUPPORTED,
@@ -201,9 +178,6 @@ fn detach_host() -> Option<Host> {
 
 static POSE_HOOK_BYTES_DIFFER: AtomicBool = AtomicBool::new(false);
 static DETOUR_HANDLES: OnceLock<Mutex<Vec<u64>>> = OnceLock::new();
-static MIRRORED_SWITCHES: OnceLock<Vec<SwitchEntry>> = OnceLock::new();
-static MIRRORED_CHOICES: OnceLock<Vec<ChoiceEntry>> = OnceLock::new();
-static MIRRORED_SLIDERS: OnceLock<Vec<Slider>> = OnceLock::new();
 
 struct MsgVisitor {
     message: String,
@@ -553,47 +527,14 @@ fn detour_shim(
     Err(error)
 }
 
-unsafe extern "C" fn on_bool_change(user: usize, _id: u32, value: bool) {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
-        if let Some(entry) = MIRRORED_SWITCHES.get().and_then(|v| v.get(user))
-            && entry.get() != value
-        {
-            entry.set(value);
-        }
-    }));
-}
-
-unsafe extern "C" fn on_choice_change(user: usize, id: u32, index: u32) {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
-        if let Some(entry) = MIRRORED_CHOICES.get().and_then(|v| v.get(user))
-            && let Some(host) = active_host()
-            && host.config().get_choice(id) == index
-        {
-            menu::apply_choice(&host.config(), id, entry, index as usize);
-        }
-    }));
-}
-
-unsafe extern "C" fn on_slider_change(user: usize, _id: u32, percent: i64) {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
-        if let Some(entry) = MIRRORED_SLIDERS.get().and_then(|list| list.get(user)) {
-            let percent = slider_percent(entry, percent);
-            if (entry.get)() != percent {
-                (entry.set)(percent);
-            }
-        }
-    }));
-}
-
 fn slider_percent(entry: &Slider, percent: i64) -> i32 {
     let clamped = percent.clamp(i64::from(entry.min), i64::from(entry.max)) as i32;
     let offset = clamped - entry.min;
     (entry.min + (offset + entry.step / 2) / entry.step * entry.step).min(entry.max)
 }
 
-fn legacy_slider_percent(entry: &Slider, config: &toml_edit::Document<String>) -> Option<i32> {
-    let on = config.get(entry.key)?.as_bool()?;
-    Some(if on { entry.legacy_on } else { entry.min })
+fn legacy_slider_percent(entry: &Slider, on: bool) -> i32 {
+    if on { entry.legacy_on } else { entry.min }
 }
 
 /// Choices backed by `intimacy-keys.ini` (KB+M `intimacy.key_*` and controller `intimacy.pad_*`),
@@ -603,19 +544,18 @@ fn is_keybind_choice(key: &str) -> bool {
 }
 
 /// Choices that rewrite every entry in `intimacy-keys.ini` at once (all KB+M keys, or all pad
-/// binds), so a preset saved in PengVIn's config next to newer keybind values is stale.
+/// binds), so a preset saved next to newer keybind values is stale.
 fn is_layout_choice(key: &str) -> bool {
     key == "intimacy.key_preset" || key == "intimacy.controller_swap"
 }
 
-/// What the startup mirror does for one choice whose saved PengVIn config index (`saved`) differs
+/// What startup does for one choice whose saved index (`saved`) differs
 /// from the value `intimacy-keys.ini` holds now (`cur`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ChoiceSync {
     /// Both agree (or the config never saved this choice): nothing to do.
     Noop,
-    /// The config is the source of truth: apply `saved` (e.g. `kb_move_mod = Mouse4` picked in
-    /// PengVIn's Mod Menu) to `intimacy-keys.ini`.
+    /// Apply the saved choice to `intimacy-keys.ini`.
     ApplySaved,
     /// Keep the ini value and refresh the saved config entry from it instead.
     RefreshFromIni,
@@ -639,7 +579,7 @@ fn layout_sync_decision(saved: usize, cur: usize, keybind_edits_applied: bool) -
 }
 
 fn switch_default(key: &str, legacy: Option<bool>) -> bool {
-    // This opt-in belongs to PengVIn config only. Never inherit a Windows mods.ini opt-in.
+    // This opt-in is VISF-specific. Never inherit a Windows mods.ini opt-in.
     key != "intimacy.ambient_propositions" && legacy.unwrap_or(true)
 }
 
@@ -654,199 +594,6 @@ fn ambient_switch_defaults_off_without_changing_existing_switches() {
 // The host gives each mod .pengvin/data/<mod_id>.
 fn pengvin_dir(host: &Host) -> Option<&Path> {
     Path::new(host.data_dir()).parent()?.parent()
-}
-
-fn mirror_switches_to_pengvin_config(
-    host: Host,
-    language: Language,
-    language_id: ConfigId,
-) -> Menu {
-    const VOCAL_INTENSITY_KEY: &str = "intimacy.vocal_intensity";
-
-    let switches = bbc_mods::switches::all_switches();
-    let choices = bbc_mods::switches::all_choices();
-    let _ = MIRRORED_SWITCHES.set(switches);
-    let _ = MIRRORED_CHOICES.set(choices);
-    let _ = MIRRORED_SLIDERS.set(bbc_mods::switches::all_sliders());
-
-    let saved_config = pengvin_dir(&host)
-        .and_then(|root| std::fs::read_to_string(root.join("config/visf-pengvin.toml")).ok())
-        .and_then(|text| toml_edit::Document::parse(text).ok());
-
-    let cfg = host.config();
-    let mut rows = vec![Row::Language(language_id, language)];
-    let mut applied = 0usize;
-    let mut keys_applied = 0usize;
-    let mut regs = Vec::new();
-    let mut register_choice = |idx, entry: &'static ChoiceEntry| {
-        let owned = entry.values();
-        if owned.is_empty() {
-            return;
-        }
-        let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
-        let cur = entry.get().min(refs.len() - 1);
-        if let Some(id) = cfg.register_choice(
-            entry.key,
-            entry.label,
-            entry.help,
-            &refs,
-            cur as u32,
-            Some(on_choice_change),
-            idx,
-        ) {
-            regs.push((entry, id, owned));
-        }
-    };
-    let mut vocal_intensity = MIRRORED_CHOICES
-        .get()
-        .into_iter()
-        .flatten()
-        .enumerate()
-        .find(|(_, entry)| entry.key == VOCAL_INTENSITY_KEY);
-    if let Some(list) = MIRRORED_SWITCHES.get() {
-        for (idx, entry) in list.iter().enumerate() {
-            let cur = entry.get();
-            // Keep legacy mods.ini preferences as the fallback for clean PengVIn configs.
-            let default = switch_default(entry.key, entry.saved_value());
-            if let Some(id) = cfg.register_bool(
-                entry.key,
-                entry.label,
-                entry.help,
-                default,
-                Some(on_bool_change),
-                idx,
-            ) {
-                let saved = cfg.get_bool(id);
-                if saved != cur {
-                    entry.set(saved);
-                    applied += 1;
-                }
-                rows.push(Row::Switch(id, entry));
-            }
-            // Register this choice next to the framework switch in PengVIn's menu.
-            if entry.key == "intimacy.enabled"
-                && let Some((idx, choice)) = vocal_intensity.take()
-            {
-                register_choice(idx, choice);
-            }
-        }
-    }
-    if let Some(list) = MIRRORED_CHOICES.get() {
-        // Register every choice first (the host restores the saved config values into the
-        // registry here), then sync keybinds before presets: a keybind picked in PengVIn's
-        // Mod Menu must win over a stale preset saved next to it.
-        let other_choices = list
-            .iter()
-            .enumerate()
-            .filter(|(_, entry)| entry.key != VOCAL_INTENSITY_KEY);
-        for (idx, entry) in vocal_intensity.into_iter().chain(other_choices) {
-            register_choice(idx, entry);
-        }
-
-        // Pass 1: keybinds -> `intimacy-keys.ini`.
-        for &(entry, id, ref options) in &regs {
-            let len = options.len();
-            if !is_keybind_choice(entry.key) {
-                continue;
-            }
-            let cur = entry.get().min(len - 1);
-            let saved = (cfg.get_choice(id) as usize).min(len - 1);
-            if keybind_sync_decision(saved, cur) != ChoiceSync::ApplySaved {
-                continue;
-            }
-            entry.set(saved);
-            if entry.get() == saved {
-                applied += 1;
-                keys_applied += 1;
-            } else {
-                // That index no longer selects a bind (e.g. it pointed at the "Własny (...)"
-                // placeholder); keep the ini and refresh the config from it.
-                let now = entry.get().min(len - 1);
-                let _ = cfg.set_choice(id, now as u32);
-                host.log(
-                    LogLevel::Warn,
-                    &format!(
-                        "visf-pengvin: saved keybind {} = {} not applicable, keeping {}",
-                        entry.key, saved, now
-                    ),
-                );
-            }
-        }
-
-        // Pass 2: layout presets and every other choice.
-        for &(entry, id, ref options) in &regs {
-            let len = options.len();
-            if is_keybind_choice(entry.key) {
-                continue;
-            }
-            let cur = entry.get().min(len - 1);
-            let saved = (cfg.get_choice(id) as usize).min(len - 1);
-            let decision = if is_layout_choice(entry.key) {
-                layout_sync_decision(saved, cur, keys_applied > 0)
-            } else {
-                layout_sync_decision(saved, cur, false)
-            };
-            match decision {
-                ChoiceSync::Noop => {}
-                ChoiceSync::ApplySaved => {
-                    entry.set(saved);
-                    applied += 1;
-                }
-                ChoiceSync::RefreshFromIni => {
-                    let _ = cfg.set_choice(id, cur as u32);
-                    host.log(
-                        LogLevel::Info,
-                        &format!(
-                            "visf-pengvin: saved preset {} = {} predates the keybinds applied from the config; keeping {}",
-                            entry.key, saved, cur
-                        ),
-                    );
-                }
-            }
-        }
-    }
-    if let Some(list) = MIRRORED_SLIDERS.get() {
-        for (idx, entry) in list.iter().enumerate() {
-            let cur = (entry.get)();
-            let legacy = saved_config.as_ref().and_then(|doc| legacy_slider_percent(entry, doc));
-            if let Some(id) = cfg.register_int(
-                entry.key,
-                entry.label,
-                entry.help,
-                i64::from(legacy.unwrap_or(cur)),
-                i64::from(entry.min),
-                i64::from(entry.max),
-                i64::from(entry.step),
-                Some(on_slider_change),
-                idx,
-            ) {
-                let saved = cfg.get_int(id);
-                let percent = legacy.unwrap_or_else(|| slider_percent(entry, saved));
-                if percent != cur || legacy.is_some() {
-                    (entry.set)(percent);
-                    applied += 1;
-                }
-                if legacy.is_some() || saved != i64::from(percent) {
-                    let _ = cfg.set_int(id, i64::from(percent));
-                }
-                rows.push(Row::Slider(id, entry));
-            }
-        }
-    }
-    rows.extend(regs.into_iter().map(|(entry, id, labels)| Row::Choice(id, entry, labels)));
-    let count = rows.len();
-    let enabled_now = MIRRORED_SWITCHES
-        .get()
-        .and_then(|v| v.iter().find(|e| e.key == "intimacy.enabled"))
-        .map(|e| e.get());
-    host.log(
-        LogLevel::Info,
-        &format!(
-            "visf-pengvin: mirrored {count} setting(s) into PengVIn config and VISF settings menu (applied={applied} value(s), keybinds={keys_applied}, intimacy.enabled={enabled_now:?})"
-        ),
-    );
-    rows.push(Row::MenuKey(language));
-    Menu::new(keys::load(host), rows)
 }
 
 fn register_ttdb_overlays(host: Host) {
@@ -955,6 +702,11 @@ impl NativeMod for VisfPengvinMod {
             }
         }
 
+        // Preserve the old TOML before even registering the language. VISF's
+        // typed registry is only available after intimacy::install.
+        let settings = menu::settings::Startup::load(Path::new(data_dir))
+            .map_err(|e| format!("VISF: could not secure settings before registration: {e}"))?;
+
         register_ttdb_overlays(host);
 
         bbc_mods::host::set_is_readable(is_readable_shim);
@@ -986,7 +738,7 @@ impl NativeMod for VisfPengvinMod {
         intimacy::set_strangers_capture(portrait_capture::capture);
         POSE_HOOK_BYTES_DIFFER.store(false, Ordering::Release);
         intimacy::install(base);
-        let mut menu = mirror_switches_to_pengvin_config(host, language, language_id);
+        let mut menu = settings.into_menu(host, language, language_id);
         menu.load_fonts(host);
         host.log(LogLevel::Info, "visf-pengvin: intimacy::install finished");
 

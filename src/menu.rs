@@ -1,6 +1,6 @@
 //! Native VISF settings panel. Only the script thread applies edits to VISF.
 //! The overlay resolves queued input against the same geometry and cursor as hover.
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -21,14 +21,13 @@ mod canvas;
 mod fonts;
 mod paint;
 mod raster;
+pub(crate) mod settings;
 
 const MENU_KEY: &str = "menu_key";
 const DISMISS: &str = "intimacy.dismiss_all_followers";
 // A close and reopen can both precede the next overlay pass.
 static DISCARD_CANVAS: AtomicBool = AtomicBool::new(false);
 static OPEN: AtomicBool = AtomicBool::new(false);
-// Also reconcile the result of the two-pass startup migration on the first tick.
-static BINDINGS_CHANGED: AtomicBool = AtomicBool::new(true);
 
 pub fn is_open() -> bool {
     OPEN.load(Ordering::Acquire)
@@ -36,23 +35,10 @@ pub fn is_open() -> bool {
 
 pub enum Row {
     MenuKey(Language),
-    Switch(ConfigId, &'static SwitchEntry),
-    Choice(ConfigId, &'static ChoiceEntry, Vec<String>),
-    Slider(ConfigId, &'static Slider),
+    Switch(AtomicBool, SwitchEntry),
+    Choice(AtomicUsize, ChoiceEntry, Vec<String>),
+    Slider(AtomicI32, Slider),
     Language(ConfigId, Language),
-}
-
-pub fn apply_choice(cfg: &Config, id: ConfigId, entry: &ChoiceEntry, index: usize) {
-    if entry.get() != index {
-        entry.set(index);
-        if is_layout_choice(entry.key) || is_keybind_choice(entry.key) {
-            BINDINGS_CHANGED.store(true, Ordering::Release);
-        }
-    }
-    // This two-value choice queues an action. Do not replay it on the next launch.
-    if entry.key == DISMISS && index != 0 {
-        cfg.set_choice(id, 0);
-    }
 }
 
 fn cycle(index: usize, len: usize, forward: bool) -> usize {
@@ -165,28 +151,27 @@ impl Row {
     }
 
     fn change(&self, cfg: &Config, forward: bool) -> bool {
-        match *self {
+        match self {
             Self::MenuKey(_) => return false, // Captured by the key listener.
-            Self::Switch(id, e) => {
-                let value = !cfg.get_bool(id);
-                if !cfg.set_bool(id, value) {
-                    return false;
-                }
+            Self::Switch(saved, e) => {
+                let value = !saved.load(Ordering::Relaxed);
                 if e.get() != value {
                     e.set(value);
                 }
+                saved.store(value, Ordering::Relaxed);
             }
-            Self::Slider(id, e) => {
+            Self::Slider(saved, e) => {
                 let delta = if forward { e.step } else { -e.step };
-                let value = slider_percent(e, cfg.get_int(id).saturating_add(i64::from(delta)));
-                if !cfg.set_int(id, i64::from(value)) {
-                    return false;
-                }
+                let value = slider_percent(
+                    e,
+                    i64::from(saved.load(Ordering::Relaxed)) + i64::from(delta),
+                );
                 if (e.get)() != value {
                     (e.set)(value);
                 }
+                saved.store(value, Ordering::Relaxed);
             }
-            Self::Choice(id, e, ref options) => {
+            Self::Choice(saved, e, options) => {
                 // Both layout lists end with a read-only "Custom" indicator.
                 // A custom key's extra label disappears once a standard bind is selected.
                 let len = if is_layout_choice(e.key) {
@@ -196,15 +181,18 @@ impl Row {
                 } else {
                     options.len()
                 };
-                let next = cycle(cfg.get_choice(id) as usize, len, forward);
-                if !cfg.set_choice(id, next as u32) {
-                    return false;
+                let next = cycle(saved.load(Ordering::Relaxed), len, forward);
+                if e.get() != next {
+                    e.set(next);
                 }
-                apply_choice(cfg, id, e, next);
+                // Dismiss is an action, never a persistent selection.
+                if e.key != DISMISS {
+                    saved.store(next, Ordering::Relaxed);
+                }
             }
             Self::Language(id, _) => {
-                let next = cycle(cfg.get_choice(id) as usize, Language::ALL.len(), forward);
-                return cfg.set_choice(id, next as u32);
+                let next = cycle(cfg.get_choice(*id) as usize, Language::ALL.len(), forward);
+                return cfg.set_choice(*id, next as u32);
             }
         }
         true
@@ -452,27 +440,26 @@ impl Menu {
         if let Some(key) = save {
             keys::save(host, key);
         }
+        let mut dirty = false;
+        let mut bindings_changed = false;
         for (index, forward) in edits {
-            if !self.rows[index].change(&cfg, forward) {
+            let row = &self.rows[index];
+            if !row.change(&cfg, forward) {
                 host.log(
                     LogLevel::Warn,
-                    &format!("VISF: could not save {}", self.rows[index].text().0),
+                    &format!("VISF: could not save {}", row.key()),
                 );
-            }
-        }
-        let changed = BINDINGS_CHANGED.swap(false, Ordering::AcqRel);
-        if changed {
-            // Presets rewrite several keys; individual edits change the detected preset.
-            for row in &self.rows {
-                if let Row::Choice(id, e, options) = row
-                    && (is_layout_choice(e.key) || is_keybind_choice(e.key))
-                {
-                    let actual = e.get();
-                    if actual < options.len() && actual != cfg.get_choice(*id) as usize {
-                        cfg.set_choice(*id, actual as u32);
-                    }
+            } else if !matches!(row, Row::Language(..)) && row.key() != DISMISS {
+                dirty = true;
+                if is_layout_choice(row.key()) || is_keybind_choice(row.key()) {
+                    // A second queued edit must already see the result of a preset.
+                    settings::refresh_bindings(&self.rows);
+                    bindings_changed = true;
                 }
             }
+        }
+        if dirty {
+            settings::save(host, &self.rows);
         }
 
         // Read files on the script thread, outside the input lock and never per frame.
@@ -480,7 +467,7 @@ impl Menu {
         if !is_open() {
             state.last_check = None;
             state.warning = None;
-        } else if changed
+        } else if bindings_changed
             || state
                 .last_check
                 .is_none_or(|t| t.elapsed() >= Duration::from_secs(1))
@@ -899,7 +886,10 @@ mod tests {
         };
         let menu = Menu::new(
             keys::DEFAULT,
-            vec![Row::Switch(1, &PRESET), Row::MenuKey(Language::Polish)],
+            vec![
+                Row::Switch(false.into(), PRESET),
+                Row::MenuKey(Language::Polish),
+            ],
         );
         assert_eq!(menu.tabs[1], [1, 0]);
         let l = layout(1920., 1080., 0);
@@ -995,7 +985,9 @@ mod tests {
     fn switch_label_and_track_hit_the_same_row_at_window_scale() {
         let menu = Menu::new(
             keys::DEFAULT,
-            (1..=16).map(|id| Row::Switch(id, &SWITCH)).collect(),
+            (1..=16)
+                .map(|_| Row::Switch(false.into(), SWITCH))
+                .collect(),
         );
         for (w, h, warnings, lines) in [
             (1280., 720.),
@@ -1062,7 +1054,10 @@ mod tests {
     fn only_drawn_buttons_change_sliders_and_language_is_first() {
         let menu = Menu::new(
             keys::DEFAULT,
-            vec![Row::Slider(1, &SLIDER), Row::Language(2, Language::Polish)],
+            vec![
+                Row::Slider(100.into(), SLIDER),
+                Row::Language(2, Language::Polish),
+            ],
         );
         assert_eq!(menu.tabs[0], [1, 0]);
         assert_eq!(menu.titles, ["Ogólne", "Klawiatura i mysz", "Kontroler"]);
@@ -1111,11 +1106,11 @@ mod tests {
         let menu = Menu::new(
             keys::DEFAULT,
             (0..18)
-                .flat_map(|i| {
+                .flat_map(|_| {
                     [
-                        Row::Switch(3 * i + 1, &SWITCH),
-                        Row::Switch(3 * i + 2, &KEY),
-                        Row::Switch(3 * i + 3, &PAD),
+                        Row::Switch(false.into(), SWITCH),
+                        Row::Switch(false.into(), KEY),
+                        Row::Switch(false.into(), PAD),
                     ]
                 })
                 .collect(),
@@ -1154,7 +1149,10 @@ mod tests {
     fn separate_presses_before_one_frame_keep_their_own_targets() {
         let menu = Menu::new(
             keys::DEFAULT,
-            vec![Row::Switch(1, &SWITCH), Row::Switch(2, &SWITCH)],
+            vec![
+                Row::Switch(false.into(), SWITCH),
+                Row::Switch(false.into(), SWITCH),
+            ],
         );
         let l = layout(2560., 1440., 0);
         for r in &l.rows[..2] {

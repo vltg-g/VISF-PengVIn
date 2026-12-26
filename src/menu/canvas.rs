@@ -2,8 +2,8 @@
 
 use super::{
     BAND_COUNT, BOTTOM_BAND, FIRST_ROW, HEADER_BAND, HELP_BAND, Hit, Host, KeyChord, Language,
-    Layout, Menu, Overlay, Part, Row, VISIBLE, View, WARNING_BAND, Warnings, fonts::Fonts,
-    layout_at_scale, raster::Panel, slider_percent,
+    Layout, Menu, Ordering, Overlay, Part, Row, VISIBLE, View, WARNING_BAND, Warnings,
+    fonts::Fonts, layout_at_scale, raster::Panel,
 };
 
 #[derive(Clone, Default, PartialEq, Eq)]
@@ -21,11 +21,12 @@ impl Frame {
         let cfg = host.config();
         let mut values = [0; VISIBLE];
         for (value, &index) in values.iter_mut().zip(view.indices) {
-            *value = match menu.rows[index] {
+            *value = match &menu.rows[index] {
                 Row::MenuKey(_) => 0, // Set after processing clicks.
-                Row::Switch(id, _) => i64::from(cfg.get_bool(id)),
-                Row::Choice(id, ..) | Row::Language(id, _) => i64::from(cfg.get_choice(id)),
-                Row::Slider(id, e) => i64::from(slider_percent(e, cfg.get_int(id))),
+                Row::Switch(v, _) => i64::from(v.load(Ordering::Relaxed)),
+                Row::Choice(v, ..) => v.load(Ordering::Relaxed) as i64,
+                Row::Slider(v, _) => i64::from(v.load(Ordering::Relaxed)),
+                Row::Language(id, _) => i64::from(cfg.get_choice(*id)),
             };
         }
         Self {
@@ -376,13 +377,13 @@ mod tests {
         let menu = Menu::new(
             crate::keys::DEFAULT,
             vec![
-                Row::Switch(1, &SWITCH),
+                Row::Switch(false.into(), SWITCH),
                 Row::Choice(
-                    2,
-                    &PACK,
+                    0.into(),
+                    PACK,
                     vec!["Krótki".into(), "W".repeat(165), "W".repeat(900)],
                 ),
-                Row::Slider(3, &SLIDER),
+                Row::Slider(100.into(), SLIDER),
             ],
         );
         let surface = surface();
@@ -448,8 +449,8 @@ mod tests {
             help: "Ten długi opis przełącznika zajmuje dwie linie. Po przewinięciu listy znika z widoku i pierwszy wiersz przesuwa się do góry razem z pozostałymi.",
             ..SWITCH
         };
-        let mut rows = vec![Row::Switch(1, &LONG)];
-        rows.extend((2..=16).map(|id| Row::Switch(id, &SWITCH)));
+        let mut rows = vec![Row::Switch(false.into(), LONG)];
+        rows.extend((2..=16).map(|_| Row::Switch(false.into(), SWITCH)));
         rows.push(Row::MenuKey(Language::English));
         let menu = Menu::new(crate::keys::DEFAULT, rows);
         let surface = surface();
@@ -565,8 +566,11 @@ mod tests {
 
     #[test]
     fn partial_uploads_match_a_full_repaint_and_idle_frames_do_nothing() {
-        let mut rows = vec![Row::Language(1, Language::Polish), Row::Slider(2, &SLIDER)];
-        rows.extend((3..20).map(|id| Row::Switch(id, &SWITCH)));
+        let mut rows = vec![
+            Row::Language(1, Language::Polish),
+            Row::Slider(100.into(), SLIDER),
+        ];
+        rows.extend((3..20).map(|_| Row::Switch(false.into(), SWITCH)));
         let menu = Menu::new(crate::keys::DEFAULT, rows);
         let view = State::default().view(&menu.tabs);
         let mut next = frame();
