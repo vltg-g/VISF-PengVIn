@@ -14,7 +14,7 @@ Choose a language from the **Language** dropdown in `visf-installer`, the **Gene
 
 ## What's New in `v0.1.6-wip`
 
-- **Compatible with other popular mods:** Now works alongside **Kerosene `0.15+`**, **VISE**, **ViceHook**, and **Villain Wear `0.2.4+`** out of the box.
+- **Compatible with other mods:** Now works alongside **Kerosene `0.15+`**, **VISE**, **ViceHook**, and **Villain Wear `0.2.4+`** out of the box.
 - **PengVIn stable & nightly support:** Tested and working on both **PengVIn `0.3.2`–`0.3.3` stable** and **`0.3.3` nightly**.
 - **Redesigned `Shift+F4` settings menu:** Cleaner layout, sharper text, warnings and controls help moved to the top, and proper scaling across screen resolutions. The header now shows your PengVIn version (`stable` / `nightly`).
 - **Custom menu shortcut & conflict hints:** The default shortcut moved from `F4` to **`Shift+F4`** to avoid overlapping with other mods. You can rebind it right in the menu and see conflicting keys from other mods as you edit.
