@@ -2,11 +2,16 @@
 use std::borrow::Cow;
 
 use super::{
-    BOTTOM_BAND, CENTER, FIRST_ROW, HEADER_BAND, HELP_BAND, LIST_HEIGHT, Language, Menu, Part,
-    Rect, Row, VISIBLE, View, WARNING_BAND, WARNING_LINE, WIDTH, Warnings,
+    BOTTOM_BAND, CENTER, FIRST_ROW, HEADER_BAND, HELP_BAND, HELP_HEADER, HELP_LINE, LIST_HEIGHT,
+    Language, MAX_HELP_LINES, Menu, Part, Rect, Row, VISIBLE, View, WARNING_BAND, WARNING_LINE,
+    WIDTH, Warnings,
     raster::{Align::*, Color, Panel},
     split_line,
 };
+
+const VALUE_SIZE: f32 = 18.;
+const HELP_SIZE: f32 = 17.;
+const HELP_WIDTH: f32 = WIDTH - 72.;
 
 const TEXT: Color = [231, 238, 246, 255];
 const MUTED: Color = [170, 189, 207, 255];
@@ -207,7 +212,7 @@ impl Panel<'_> {
         if hover == Some(Part::Value) {
             self.fill(r.value, BUTTON, 5.);
         }
-        let area = Rect::new(r.value.x + 10., r.value.y, r.value.w - 20., r.value.h);
+        let area = r.value_area();
         if let Row::Slider(_, e) = row {
             let fraction = (value as i32 - e.min) as f32 / (e.max - e.min) as f32;
             let bar = Rect::new(area.x + 8., y - 2., area.w - 88., 5.);
@@ -227,7 +232,7 @@ impl Panel<'_> {
             );
             self.text(area, &format!("{value}%"), 18., TEXT, Right);
         } else if let Some(label) = row.value_label(value) {
-            self.text(area, label, 18., ACCENT, Center);
+            self.text(area, label, VALUE_SIZE, ACCENT, Center);
         }
     }
 
@@ -255,17 +260,37 @@ impl Panel<'_> {
         self.frame_edges();
     }
 
-    pub fn help(
-        &mut self,
-        view: &View,
-        help: Option<(&Row, i64)>,
-        binding: super::KeyChord,
-        language: Language,
-    ) {
+    // Use the same snapped column and text metrics as row(). Only choices
+    // too wide at normal size need a second copy, in full, above the list.
+    pub fn help_lines<'a>(&mut self, row: &'a Row, value: i64) -> Vec<(Cow<'a, str>, Color)> {
+        let column = self.layout.rows[0].value_area().scaled(self.layout.scale).w;
+        let selection = row
+            .value_label(value)
+            .filter(|s| self.width(s, self.px(VALUE_SIZE)) > column);
+        let limit = Rect::new(36., 0., HELP_WIDTH, HELP_LINE)
+            .scaled(self.layout.scale)
+            .w;
+        let px = self.px(HELP_SIZE);
+        let mut lines = Vec::with_capacity(MAX_HELP_LINES);
+        for (mut rest, color) in [(selection.unwrap_or(""), TEXT), (row.text().1, MUTED)] {
+            while !rest.is_empty() && lines.len() < MAX_HELP_LINES {
+                let (line, tail) = split_line(rest, |s| self.width(s, px) <= limit);
+                let text = if lines.len() + 1 == MAX_HELP_LINES && !tail.is_empty() {
+                    Cow::Owned(format!("{line}…"))
+                } else {
+                    Cow::Borrowed(line)
+                };
+                lines.push((text, color));
+                rest = tail;
+            }
+        }
+        lines
+    }
+
+    pub fn help(&mut self, view: &View, help: Option<(&Row, i64)>) {
         self.band(HELP_BAND, INSET);
         let y = self.layout.help.y;
         self.fill(Rect::new(0., y, WIDTH, 1.), EDGE, 0.);
-        let width = WIDTH - 72.;
         let range = format!(
             "{}–{}  /  {}",
             (view.first + 1).min(view.count),
@@ -280,43 +305,18 @@ impl Panel<'_> {
             Right,
         );
         if let Some((row, value)) = help {
-            let (label, description) = row.text();
+            let label = row.text().0;
             self.text(
-                Rect::new(36., y + 8., width - 160., 28.),
+                Rect::new(36., y + 8., HELP_WIDTH - 160., 28.),
                 label,
                 18.,
                 ACCENT,
                 Left,
             );
-            let value = match row {
-                Row::MenuKey(_) => Cow::Owned(crate::keys::label(binding)),
-                Row::Slider(..) => Cow::Owned(format!("{value}%")),
-                Row::Switch(..) => Cow::Borrowed(match (language, value != 0) {
-                    (Language::Polish, true) => "Włączone",
-                    (Language::Polish, false) => "Wyłączone",
-                    (_, true) => "On",
-                    (_, false) => "Off",
-                }),
-                _ => Cow::Borrowed(row.value_label(value).unwrap_or("")),
-            };
-            let px = self.px(17.);
-            let mut area = Rect::new(36., y + 36., width, 21.);
-            let limit = area.scaled(self.layout.scale).w;
-            // Reserve a line for the full selection. Long values can use more
-            // of the four lines, leaving up to three for the description.
-            let mut i = 0;
-            for (mut rest, color) in [(value.as_ref(), TEXT), (description, MUTED)] {
-                while !rest.is_empty() && i < 4 {
-                    let (line, tail) = split_line(rest, |s| self.width(s, px) <= limit);
-                    if i == 3 && !tail.is_empty() {
-                        self.text(area, &format!("{line}…"), 17., color, Left);
-                    } else {
-                        self.text(area, line, 17., color, Left);
-                    }
-                    rest = tail;
-                    area.y += area.h;
-                    i += 1;
-                }
+            let mut area = Rect::new(36., y + HELP_HEADER, HELP_WIDTH, HELP_LINE);
+            for (line, color) in self.help_lines(row, value) {
+                self.text(area, &line, HELP_SIZE, color, Left);
+                area.y += HELP_LINE;
             }
         }
         self.frame_edges();

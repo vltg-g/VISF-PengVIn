@@ -864,9 +864,52 @@ fn register_ttdb_overlays(host: Host) {
     }
 }
 
+#[derive(Default)]
+struct StartupToast {
+    armed: AtomicBool,
+    once: Once,
+}
+
+impl StartupToast {
+    fn tick(&self, player_ready: bool) {
+        // PengVIn 0.3.2 passes PLAYER_PED != 0. Remember even a brief ready
+        // tick until the HUD thread has a drawable surface.
+        if player_ready && !self.armed.load(Ordering::Relaxed) {
+            self.armed.store(true, Ordering::Release);
+        }
+    }
+
+    fn show(&self, width: f32, height: f32, enqueue: impl FnOnce()) {
+        if self.armed.load(Ordering::Acquire)
+            && width.is_finite()
+            && height.is_finite()
+            && width > 0.
+            && height > 0.
+        {
+            self.once.call_once(enqueue);
+        }
+    }
+}
+
+#[test]
+fn startup_waits_for_a_player_and_drawable_hud() {
+    let toast = StartupToast::default();
+    toast.tick(false);
+    toast.show(1920., 1080., || panic!());
+    toast.tick(true);
+    toast.tick(false);
+    toast.show(0., 1080., || panic!());
+    toast.show(1920., f32::NAN, || panic!());
+    let mut count = 0;
+    toast.show(1920., 1080., || count += 1);
+    toast.tick(true);
+    toast.show(1920., 1080., || panic!());
+    assert_eq!(count, 1);
+}
+
 struct VisfPengvinMod {
     menu: Menu,
-    startup_toast: Once,
+    startup_toast: StartupToast,
     portrait_probe: Option<u64>,
     strangers_art: Option<u64>,
 }
@@ -939,13 +982,14 @@ impl NativeMod for VisfPengvinMod {
         std::mem::forget(init_guard);
         Ok(Self {
             menu,
-            startup_toast: Once::new(),
+            startup_toast: StartupToast::default(),
             portrait_probe,
             strangers_art,
         })
     }
 
-    fn tick(&self, _frame: u32, _dt: f64, _player_ready: bool) {
+    fn tick(&self, _frame: u32, _dt: f64, player_ready: bool) {
+        self.startup_toast.tick(player_ready);
         if let Some(host) = active_host() {
             self.menu.tick(*host);
         }
@@ -953,22 +997,13 @@ impl NativeMod for VisfPengvinMod {
 
     fn overlay(&self, surface: &Overlay) {
         if let Some(host) = active_host() {
-            // PengVIn starts the expiry timer on enqueue and renders toasts after
-            // mod overlays. Wait for a drawable frame so loading can't eat the toast.
-            if surface.width.is_finite()
-                && surface.height.is_finite()
-                && surface.width > 0.
-                && surface.height > 0.
-            {
-                self.startup_toast.call_once(|| {
-                    let notice = startup_notice(
-                        self.menu.language,
-                        self.menu.binding(),
-                        POSE_HOOK_BYTES_DIFFER.load(Ordering::Acquire),
-                    );
+            // The host starts the expiry timer on enqueue, before rendering toasts.
+            self.startup_toast
+                .show(surface.width, surface.height, || {
+                    let failed = POSE_HOOK_BYTES_DIFFER.load(Ordering::Acquire);
+                    let notice = startup_notice(self.menu.language, self.menu.binding(), failed);
                     host.toast(&ascii(&notice), 4000);
                 });
-            }
             self.menu.draw(*host, surface);
         }
     }

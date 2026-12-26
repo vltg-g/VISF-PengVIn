@@ -295,49 +295,27 @@ impl State {
         }
     }
 
-    fn frame<'a>(
-        &mut self,
-        menu: &'a Menu,
-        layout: &Layout,
-        pos: Option<Point>,
-    ) -> (View<'a>, Option<Hit>, Vec<Click>) {
-        let mut clicks = Vec::new();
-        for event in self.pending.drain(..) {
-            let tab = self.tab;
-            let indices = &menu.tabs[tab];
-            let first = &mut self.scroll[tab];
-            if event.wheel != 0 {
-                self.capturing = false;
-            }
+    fn scroll_by(&mut self, menu: &Menu, wheel: i32) {
+        if wheel != 0 {
+            self.capturing = false;
+            let first = &mut self.scroll[self.tab];
             *first = first
-                .saturating_add_signed(-(event.wheel as isize) * 3)
-                .min(indices.len().saturating_sub(VISIBLE));
-            if let Some(press) = event.press {
-                let pos = press.pixels(layout);
-                let hit = layout.hit(pos, &indices[*first..], &menu.rows);
-                clicks.push(Click {
-                    pos,
-                    tab,
-                    scroll: *first,
-                    hit,
-                });
-                self.capturing = matches!(hit, Some(Hit::Row(_, Part::Bind))) && is_open();
-                match hit {
-                    Some(Hit::Tab(next)) => self.tab = next,
-                    Some(Hit::Row(index, part)) => {
-                        if let Some(forward) = part.direction() {
-                            self.edits.push((index, forward));
-                        }
-                    }
-                    None => {}
+                .saturating_add_signed(-(wheel as isize) * 3)
+                .min(menu.tabs[self.tab].len().saturating_sub(VISIBLE));
+        }
+    }
+
+    fn click(&mut self, hit: Option<Hit>) {
+        self.capturing = matches!(hit, Some(Hit::Row(_, Part::Bind))) && is_open();
+        match hit {
+            Some(Hit::Tab(next)) => self.tab = next,
+            Some(Hit::Row(index, part)) => {
+                if let Some(forward) = part.direction() {
+                    self.edits.push((index, forward));
                 }
             }
+            None => {}
         }
-        let view = self.view(&menu.tabs);
-        // Highlight the press for this frame, then follow the live pointer again.
-        let pos = clicks.last().map_or(pos, |click| click.pos);
-        let hover = layout.hit(pos, view.indices, &menu.rows);
-        (view, hover, clicks)
     }
 }
 
@@ -347,6 +325,7 @@ struct MouseEvent {
 }
 
 struct Click {
+    panel: Rect,
     pos: Option<Point>,
     tab: usize,
     scroll: usize,
@@ -409,7 +388,8 @@ impl Menu {
     }
 
     pub fn load_fonts(&mut self, host: Host) {
-        self.canvas().fonts = fonts::Fonts::load(self.language, |level, msg| host.log(level, msg));
+        let fonts = fonts::Fonts::load(self.language, |level, msg| host.log(level, msg));
+        self.canvas().set_fonts(fonts);
     }
 
     pub fn shutdown(&self, host: Host) {
@@ -540,7 +520,10 @@ const HEADER: f32 = 132.0;
 const ROW: f32 = 46.0;
 const VISIBLE: usize = 14;
 const WARNING_LINE: f32 = 28.0;
-const HELP_HEIGHT: f32 = 128.0;
+const HELP_HEADER: f32 = 36.;
+const HELP_LINE: f32 = 21.;
+const HELP_BOTTOM: f32 = 10.;
+const MAX_HELP_LINES: usize = 4;
 const LIST_HEIGHT: f32 = ROW * VISIBLE as f32;
 const MARGIN: f32 = 12.0;
 
@@ -635,6 +618,7 @@ impl Rect {
     }
 }
 
+#[cfg_attr(test, derive(Clone))]
 struct RowLayout {
     bounds: Rect,
     switch: Rect,
@@ -643,6 +627,18 @@ struct RowLayout {
     next: Rect,
 }
 
+impl RowLayout {
+    fn value_area(&self) -> Rect {
+        Rect::new(
+            self.value.x + 10.,
+            self.value.y,
+            self.value.w - 20.,
+            self.value.h,
+        )
+    }
+}
+
+#[cfg_attr(test, derive(Clone))]
 struct Layout {
     width: f32,
     height: f32,
@@ -655,15 +651,25 @@ struct Layout {
     rows: [RowLayout; VISIBLE],
 }
 
+fn help_height(lines: usize) -> f32 {
+    HELP_HEADER + HELP_LINE * lines.clamp(1, MAX_HELP_LINES) as f32 + HELP_BOTTOM
+}
+
+// Fit the largest possible help block once. Text wrapping depends on the
+// rounded pixel size, so the resulting line count must never feed back into scale.
 fn layout(width: f32, height: f32, warning_lines: usize) -> Layout {
     let warning = Rect::new(0., HEADER, WIDTH, WARNING_LINE * warning_lines as f32);
-    let help = Rect::new(0., warning.y + warning.h, WIDTH, HELP_HEIGHT);
+    let max_height = HEADER + warning.h + help_height(MAX_HELP_LINES) + LIST_HEIGHT + MARGIN;
+    let scale = (width / (WIDTH + 48.0))
+        .min(height / (max_height + 56.0))
+        .min((height / 1080.0).clamp(0.9, 3.0));
+    layout_at_scale(width, height, warning, scale, MAX_HELP_LINES)
+}
+
+fn layout_at_scale(width: f32, height: f32, warning: Rect, scale: f32, lines: usize) -> Layout {
+    let help = Rect::new(0., warning.y + warning.h, WIDTH, help_height(lines));
     let list_y = help.y + help.h;
     let logical_height = list_y + LIST_HEIGHT + MARGIN;
-    let scale = (width / (WIDTH + 48.0))
-        .min(height / (logical_height + 56.0))
-        // At most 3480 x 2916 RGBA8 (~39 MiB), even on an 8K output.
-        .min((height / 1080.0).clamp(0.9, 3.0));
     let mut panel = Rect::new(0.0, 0.0, WIDTH, logical_height).scaled(scale);
     panel.x = ((width - panel.w) / 2.0).round();
     panel.y = ((height - panel.h) / 2.0).round();
@@ -787,6 +793,55 @@ fn split_line(text: &str, mut fits: impl FnMut(&str) -> bool) -> (&str, &str) {
 }
 
 impl Menu {
+    // Only the overlay changes tab/scroll. Resolve each press against the
+    // view after preceding events, releasing state before measuring any text.
+    fn frame(
+        &self,
+        pointer: Pointer,
+        mut prepare: impl FnMut(&View) -> (Layout, canvas::Frame),
+    ) -> (View<'_>, Layout, canvas::Frame, Vec<Click>) {
+        let pending = std::mem::take(&mut self.state().pending);
+        let mut clicks = Vec::new();
+        let mut prepared = None;
+        for event in pending {
+            let view = {
+                let mut state = self.state();
+                state.scroll_by(self, event.wheel);
+                state.view(&self.tabs)
+            };
+            if event.wheel != 0 {
+                prepared = None;
+            }
+            let Some(press) = event.press else { continue };
+            let (layout, _) = prepared.get_or_insert_with(|| prepare(&view));
+            let pos = press.pixels(layout);
+            let hit = layout.hit(pos, view.indices, &self.rows);
+            clicks.push(Click {
+                panel: layout.panel,
+                pos,
+                tab: view.tab,
+                scroll: view.first,
+                hit,
+            });
+            self.state().click(hit);
+            if matches!(hit, Some(Hit::Tab(_))) {
+                prepared = None;
+            }
+        }
+        let state = self.state();
+        let view = state.view(&self.tabs);
+        let (binding, capturing) = (state.binding, state.capturing);
+        drop(state);
+        let (layout, mut frame) = prepared.unwrap_or_else(|| prepare(&view));
+        // Highlight the press for this frame, then follow the live pointer again.
+        let pos = clicks
+            .last()
+            .map_or_else(|| pointer.pixels(&layout), |click| click.pos);
+        frame.hover = layout.hit(pos, view.indices, &self.rows);
+        frame.set_input(self, &view, binding, capturing);
+        (view, layout, frame, clicks)
+    }
+
     pub fn draw(&self, host: Host, surface: &Overlay) {
         if DISCARD_CANVAS.swap(false, Ordering::AcqRel) {
             self.canvas().destroy(surface);
@@ -796,9 +851,8 @@ impl Menu {
             return;
         }
         let pointer = Pointer::read(host);
-        let mut state = self.state();
         let warnings = Warnings {
-            conflict: state.warning.clone(),
+            conflict: self.state().warning.clone(),
             pose_failed: POSE_HOOK_BYTES_DIFFER.load(Ordering::Acquire),
         };
         let l = layout(surface.width, surface.height, warnings.lines().count());
@@ -807,14 +861,14 @@ impl Menu {
             || l.panel.w < 1.0
             || l.panel.h < 1.0
         {
-            drop(state);
             self.canvas().destroy(surface);
             return;
         }
-        let (view, hover, clicks) = state.frame(self, &l, pointer.pixels(&l));
-        let binding = state.binding;
-        let capturing = state.capturing;
-        drop(state);
+        let (view, l, frame, clicks) = self.frame(pointer, |view| {
+            let frame = canvas::Frame::read(self, host, view, warnings.clone());
+            let layout = self.canvas().fit_help(surface, self, &l, view, &frame);
+            (layout, frame)
+        });
         for click in clicks {
             let (x, y) = click.pos.unwrap_or((f32::NAN, f32::NAN));
             let (index, key) = match click.hit {
@@ -823,13 +877,12 @@ impl Menu {
             };
             host.log(LogLevel::Debug, &format!(
                 "VISF menu click surface_w={} surface_h={} pointer_x={x:.2} pointer_y={y:.2} panel_rect={:?} tab={} scroll={} hit_index={index:?} key={key} hit={:?} frame_pointer_pos={:?}",
-                surface.width, surface.height, l.panel, click.tab, click.scroll, click.hit, host.input().pointer_pos()
+                surface.width, surface.height, click.panel, click.tab, click.scroll, click.hit, host.input().pointer_pos()
             ));
         }
         if !is_open() {
             return;
         }
-        let frame = canvas::Frame::read(self, host, &view, hover, warnings, binding, capturing);
         self.canvas().draw(surface, self, &l, &view, frame);
     }
 }
@@ -927,13 +980,24 @@ mod tests {
         set: |_| {},
     };
 
+    fn frame_at<'a>(
+        menu: &'a Menu,
+        l: &Layout,
+        pos: Option<Point>,
+    ) -> (View<'a>, Option<Hit>, Vec<Click>) {
+        let pointer = pos.map_or(Pointer::Missing, Pointer::Output);
+        let (view, _, frame, clicks) =
+            menu.frame(pointer, |_| (l.clone(), canvas::Frame::default()));
+        (view, frame.hover, clicks)
+    }
+
     #[test]
     fn switch_label_and_track_hit_the_same_row_at_window_scale() {
         let menu = Menu::new(
             keys::DEFAULT,
             (1..=16).map(|id| Row::Switch(id, &SWITCH)).collect(),
         );
-        for (w, h, lines) in [
+        for (w, h, warnings, lines) in [
             (1280., 720.),
             (1920., 1080.),
             (2560., 1440.),
@@ -941,19 +1005,22 @@ mod tests {
             (800., 600.),
         ]
         .into_iter()
-        .flat_map(|(w, h)| (0..=2).map(move |lines| (w, h, lines)))
-        {
-            let l = layout(w, h, lines);
+        .flat_map(|(w, h)| {
+            (0..=2).flat_map(move |warnings| {
+                (1..=MAX_HELP_LINES).map(move |lines| (w, h, warnings, lines))
+            })
+        }) {
+            let base = layout(w, h, warnings);
+            let l = layout_at_scale(w, h, base.warning, base.scale, lines);
             let strip = l.pixels(l.warning);
             let help = l.pixels(l.help);
-            assert_eq!(strip.h == 0., lines == 0);
+            assert_eq!(strip.h == 0., warnings == 0);
             assert_eq!(strip.y + strip.h, help.y);
             assert_eq!(help.y + help.h, l.pixels(l.rows[0].bounds).y);
             for area in [strip, help] {
                 assert_eq!(l.hit(Some(area.center()), &menu.tabs[0], &menu.rows), None);
             }
-            let mut state = State::default();
-            state.mouse(false, -100, Pointer::Missing);
+            menu.state().mouse(false, -100, Pointer::Missing);
             for (slot, r) in l.rows.iter().enumerate() {
                 let track = l.pixels(r.switch);
                 let bounds = l.pixels(r.bounds);
@@ -972,16 +1039,16 @@ mod tests {
                         ..Default::default()
                     });
                     let pos = pointer.pixels(&l);
-                    state.mouse(true, 0, pointer);
-                    state.mouse(true, 0, pointer);
-                    state.mouse(false, 0, Pointer::Missing);
-                    let (view, hover, clicks) = state.frame(&menu, &l, pos);
+                    menu.state().mouse(true, 0, pointer);
+                    menu.state().mouse(true, 0, pointer);
+                    menu.state().mouse(false, 0, Pointer::Missing);
+                    let (view, hover, clicks) = frame_at(&menu, &l, pos);
                     assert_eq!(view.first, 2);
                     assert_eq!(hover, Some(Hit::Row(slot + 2, Part::Switch)));
                     assert_eq!(clicks.len(), 1);
                     assert_eq!(clicks[0].hit, hover);
-                    assert_eq!(state.edits, [(slot + 2, true)]);
-                    state.edits.clear();
+                    assert_eq!(menu.state().edits, [(slot + 2, true)]);
+                    menu.state().edits.clear();
                 }
             }
         }
@@ -1000,25 +1067,25 @@ mod tests {
         assert_eq!(menu.tabs[0], [1, 0]);
         assert_eq!(menu.titles, ["Ogólne", "Klawiatura i mysz", "Kontroler"]);
         let l = layout(2560., 1440., 0);
-        let mut state = State::default();
         for (slot, index) in [(0, 1), (1, 0)] {
             let r = &l.rows[slot];
             for (rect, part) in [(r.prev, Part::Prev), (r.next, Part::Next)] {
                 let pointer = Pointer::Output(l.pixels(rect).center());
-                state.mouse(true, 0, pointer);
-                state.mouse(false, 0, Pointer::Missing);
-                let (_, hover, _) = state.frame(&menu, &l, Some(l.pixels(rect).center()));
+                menu.state().mouse(true, 0, pointer);
+                menu.state().mouse(false, 0, Pointer::Missing);
+                let (_, hover, _) = frame_at(&menu, &l, Some(l.pixels(rect).center()));
                 assert_eq!(hover, Some(Hit::Row(index, part)));
             }
-            assert_eq!(state.edits, [(index, false), (index, true)]);
-            state.edits.clear();
+            assert_eq!(menu.state().edits, [(index, false), (index, true)]);
+            menu.state().edits.clear();
         }
         for area in [l.rows[1].value, l.rows[1].bounds, l.rows[2].next] {
-            state.mouse(true, 0, Pointer::Output(l.pixels(area).center()));
-            state.mouse(false, 0, Pointer::Missing);
-            state.frame(&menu, &l, None);
+            menu.state()
+                .mouse(true, 0, Pointer::Output(l.pixels(area).center()));
+            menu.state().mouse(false, 0, Pointer::Missing);
+            frame_at(&menu, &l, None);
         }
-        assert!(state.edits.is_empty());
+        assert!(menu.state().edits.is_empty());
         for y in [l.rows[0].bounds.y - 1., l.logical_height - MARGIN + 1.] {
             assert!(
                 l.hit(
@@ -1053,7 +1120,6 @@ mod tests {
                 })
                 .collect(),
         );
-        let mut state = State::default();
         for (tab, wheel, expected) in [
             (0, -1, 3),
             (1, -100, 4),
@@ -1063,19 +1129,24 @@ mod tests {
             (1, 100, 0),
         ] {
             let l = layout(1920., 1080., 0);
-            state.mouse(true, 0, Pointer::Output(l.pixels(l.tabs[tab]).center()));
-            state.mouse(false, wheel, Pointer::Missing);
-            let (view, hover, _) = state.frame(&menu, &l, Some(l.pixels(l.tabs[tab]).center()));
+            menu.state()
+                .mouse(true, 0, Pointer::Output(l.pixels(l.tabs[tab]).center()));
+            menu.state().mouse(false, wheel, Pointer::Missing);
+            let (view, hover, _) = frame_at(&menu, &l, Some(l.pixels(l.tabs[tab]).center()));
             assert_eq!(hover, Some(Hit::Tab(tab)));
             assert_eq!((view.tab, view.first, view.count), (tab, expected, 18));
             let (x, y) = l.pixels(l.rows[VISIBLE - 1].switch).center();
-            state.mouse(true, 0, Pointer::Window(x / l.width, y / l.height));
-            state.mouse(false, 0, Pointer::Missing);
+            menu.state()
+                .mouse(true, 0, Pointer::Window(x / l.width, y / l.height));
+            menu.state().mouse(false, 0, Pointer::Missing);
             let resized = layout(2560., 1440., 0);
             let last = resized.pixels(resized.rows[VISIBLE - 1].switch).center();
-            state.frame(&menu, &resized, Some(last));
-            assert_eq!(state.edits, [((expected + VISIBLE - 1) * 3 + tab, true)]);
-            state.edits.clear();
+            frame_at(&menu, &resized, Some(last));
+            assert_eq!(
+                menu.state().edits,
+                [((expected + VISIBLE - 1) * 3 + tab, true)]
+            );
+            menu.state().edits.clear();
         }
     }
 
@@ -1086,16 +1157,16 @@ mod tests {
             vec![Row::Switch(1, &SWITCH), Row::Switch(2, &SWITCH)],
         );
         let l = layout(2560., 1440., 0);
-        let mut state = State::default();
         for r in &l.rows[..2] {
-            state.mouse(true, 0, Pointer::Output(l.pixels(r.switch).center()));
-            state.mouse(false, 0, Pointer::Missing);
+            menu.state()
+                .mouse(true, 0, Pointer::Output(l.pixels(r.switch).center()));
+            menu.state().mouse(false, 0, Pointer::Missing);
         }
-        let (_, hover, clicks) = state.frame(&menu, &l, None);
-        assert_eq!(state.edits, [(0, true), (1, true)]);
+        let (_, hover, clicks) = frame_at(&menu, &l, None);
+        assert_eq!(menu.state().edits, [(0, true), (1, true)]);
         assert_eq!(hover, Some(Hit::Row(1, Part::Switch)));
         assert_eq!(clicks[1].hit, hover);
-        assert_eq!(state.frame(&menu, &l, None).1, None);
+        assert_eq!(frame_at(&menu, &l, None).1, None);
     }
 
     #[test]

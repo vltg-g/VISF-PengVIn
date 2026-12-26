@@ -91,6 +91,10 @@ impl<'a> Panel<'a> {
         panel
     }
 
+    pub fn overlay_scale(&self) -> Option<f32> {
+        self.overlay.map(|(_, scale)| scale)
+    }
+
     pub fn edge(&self, band: usize) -> u32 {
         let y = match band {
             HEADER_BAND => 0.,
