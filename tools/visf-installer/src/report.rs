@@ -1,5 +1,8 @@
+#[path = "../../../src/pengvin_build.rs"]
+mod pengvin_build;
 use crate::install::{CFG, Job, LIB, MANDY_OVERLAY, MOD_ID, UI_OVERLAY};
 use anyhow::{Context, Result};
+use pengvin_build::{Build, Channel, data_dir, explicit_nightly};
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use sha2::{Digest, Sha256};
 use std::{
@@ -265,13 +268,27 @@ fn patches(target: &Path) -> (String, String) {
     let ui_present = ui.is_file();
     let skin_present = skin.is_file();
     let ui_state = ui_present.then(|| format!("{:?}", pester_ui_patcher::inspect(&ui).state));
-    let skin_state =
-        skin_present.then(|| format!("{:?}", mandy_areola_patcher::inspect(&skin).state));
+    // The host registers the overlay by path. The patcher only recognizes known textures.
+    let skin_state = if skin_present {
+        use mandy_areola_patcher::PatchState;
+        let inspection = mandy_areola_patcher::inspect(&skin);
+        match inspection.state {
+            PatchState::Patched => "present (patched)",
+            PatchState::Stock => "present (stock)",
+            PatchState::Unknown if inspection.mip0_sha256.is_some() => {
+                "present (unrecognized texture)"
+            }
+            PatchState::Unknown => "present (inspection failed)",
+            PatchState::NotFound => "absent",
+        }
+    } else {
+        "absent"
+    };
     (
         format!(
             "Pester UI overlay: {}, Mandy texture overlay: {}",
             ui_state.as_deref().unwrap_or("absent"),
-            skin_state.as_deref().unwrap_or("absent")
+            skin_state
         ),
         format!("overlays/ttdb_ui.ttpf: {ui_present}\noverlays/ttdb_peds_1_3.ttpf: {skin_present}"),
     )
@@ -316,8 +333,8 @@ const LOG_TERMS: [&str; 14] = [
 
 #[derive(Default)]
 struct LogDetails {
-    version: Option<String>,
-    commit: Option<String>,
+    build: Option<Build>,
+    explicit_nightly: bool,
     game_build: Option<String>,
     hooks: Option<(u32, u32)>,
 }
@@ -329,16 +346,17 @@ fn log_value<'a>(line: &'a str, key: &str) -> Option<&'a str> {
         .filter(|value| !value.is_empty())
 }
 
-fn hook_count(line: &str) -> Option<(u32, u32)> {
+fn hook_count(line: &str, mod_log: bool) -> Option<(u32, u32)> {
     let count = if let Some((_, rest)) = line.split_once("intimacy hooks placed:") {
         rest.split_whitespace().next()?
     } else {
         let (prefix, _) = line.split_once(" hooks placed")?;
         let count = prefix.split_whitespace().next_back()?;
         let context = prefix.strip_suffix(count)?;
-        if !context
-            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
-            .any(|word| word == "intimacy")
+        if !mod_log
+            && !context
+                .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                .any(|word| word == "intimacy")
         {
             return None;
         }
@@ -348,16 +366,33 @@ fn hook_count(line: &str) -> Option<(u32, u32)> {
     Some((placed.parse().ok()?, total.parse().ok()?))
 }
 
+fn session_hooks(log: impl BufRead) -> io::Result<Option<(u32, u32)>> {
+    let mut hooks = None;
+    for line in log.split(b'\n') {
+        let bytes = line?;
+        let line = String::from_utf8_lossy(&bytes);
+        if line
+            .split_whitespace()
+            .any(|field| field == pengvin_build::SESSION_START)
+        {
+            hooks = None;
+        } else if let Some(count) = hook_count(&line.to_ascii_lowercase(), true) {
+            hooks = Some(count);
+        }
+    }
+    Ok(hooks)
+}
+
 impl LogDetails {
     fn observe(&mut self, line: &str, lower: &str) {
-        let commit = log_value(line, "commit=");
-        if lower.contains("pengvin") || commit.is_some() || lower.starts_with("version=") {
-            if self.version.is_none() {
-                self.version = log_value(line, "version=").map(str::to_owned);
-            }
-            if self.commit.is_none() {
-                self.commit = commit.map(str::to_owned);
-            }
+        if self.build.is_none() {
+            self.build = Build::from_line(line);
+        }
+        self.explicit_nightly |= explicit_nightly(line);
+        if self.explicit_nightly
+            && let Some(build) = &mut self.build
+        {
+            build.mark_nightly();
         }
         if self.game_build.is_none() {
             // PengVIn's startup banner prints a build label followed by the executable hash.
@@ -372,7 +407,7 @@ impl LogDetails {
                 .filter(|build| !build.is_empty())
                 .map(str::to_owned);
         }
-        if let Some(count) = hook_count(lower) {
+        if let Some(count) = hook_count(lower, false) {
             self.hooks = Some(count);
         }
     }
@@ -467,7 +502,8 @@ fn scan_log(
                 seen.insert(line.to_string());
             }
         }
-        if in_head || (matches && !spam) || lower.contains("game_build=") {
+        if in_head || (matches && !spam) || lower.contains("game_build=") || explicit_nightly(&line)
+        {
             details.observe(&line, &lower);
         }
         if lower.contains("failed to hook") || lower.contains("hook_bytes_differ") {
@@ -531,10 +567,11 @@ fn logs(
                 continue;
             };
             hooks = hooks.or(details.hooks);
-            if build.is_none()
-                && (details.version.is_some()
-                    || details.commit.is_some()
-                    || details.game_build.is_some())
+            if (build
+                .as_ref()
+                .is_none_or(|previous: &LogDetails| previous.build.is_none())
+                && details.build.is_some())
+                || (build.is_none() && details.game_build.is_some())
             {
                 build = Some(details);
             }
@@ -578,10 +615,15 @@ fn xdg_download_dir(home: &Path) -> Option<PathBuf> {
     (path.is_absolute() && path != home).then_some(path)
 }
 
-fn pengvin_compatibility(version: &str) -> String {
-    if version.to_ascii_lowercase().contains("nightly") {
+fn pengvin_compatibility(version: &str, channel: Channel) -> String {
+    if channel == Channel::Nightly {
         return format!(
-            "WARNING: unsupported PengVIn build (PengVIn 0.3.2+ stable required)\nPengVIn {version}"
+            "Nightly is a moving target. Tested builds work with ABI 1.8, but future commits may break compatibility.\nPengVIn {version} (nightly)"
+        );
+    }
+    if channel == Channel::Unknown {
+        return format!(
+            "WARNING: unsupported PengVIn build (PengVIn 0.3.2+ stable required)\nPengVIn {version} (unknown channel)"
         );
     }
     let base = version.split(['-', '+']).next().unwrap_or(version);
@@ -624,7 +666,14 @@ pub(crate) fn generate(job: &Job, home: &Path, user: &str) -> Result<(PathBuf, S
         redact(&text, home, user)
     };
     let (logs, log_details, failures) = logs(home, xdg_state, &clean);
-    let hooks = log_details.hooks.map_or_else(
+    let mod_log = job.mods_root.join(".pengvin/logs/visf-pengvin.log");
+    // A session without a count must never inherit hooks from an older game log.
+    let count = match File::open(mod_log) {
+        Ok(file) => session_hooks(BufReader::new(file)).ok().flatten(),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => log_details.hooks,
+        Err(_) => None,
+    };
+    let hooks = count.map_or_else(
         || "unavailable (no count in logs)".into(),
         |(placed, total)| format!("{placed}/{total}"),
     );
@@ -646,9 +695,14 @@ pub(crate) fn generate(job: &Job, home: &Path, user: &str) -> Result<(PathBuf, S
     } else {
         format!("CONFLICTING MODS ENABLED: {}\n", conflicts.join(", "))
     };
-    let pengvin_version = log_details.version.as_deref().unwrap_or("unknown");
-    let compatibility = pengvin_compatibility(pengvin_version);
-    let commit = log_details.commit.as_deref().unwrap_or("unknown");
+    let build = log_details.build.as_ref();
+    let data = data_dir(home, env::var_os("XDG_DATA_HOME").map(PathBuf::from));
+    let pengvin_version = build.map_or("unknown", |build| build.version.as_str());
+    let channel = build.map_or(Channel::Unknown, |build| build.channel(&data));
+    let compatibility = pengvin_compatibility(pengvin_version, channel);
+    let commit = build
+        .and_then(|build| build.commit.as_deref())
+        .unwrap_or("unknown");
     let game_build = log_details.game_build.as_deref().unwrap_or("unknown");
     let failures = failures
         .iter()
@@ -712,6 +766,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_latest_session_supplies_hooks() {
+        let old = "[INFO] [intimacy] intimacy: 46/46 hooks placed + pad=true\n";
+        let start = "[INFO] VISF_SESSION_START utc_unix=1798300000 pid=42\n";
+        let parse = |s: &str| session_hooks(s.as_bytes()).unwrap();
+        assert_eq!(parse(&format!("{old}{start}")), None);
+        for separator in ["", start] {
+            assert_eq!(
+                parse(&format!("{old}{separator}45/46 hooks placed\n")),
+                Some((45, 46))
+            );
+        }
+    }
+
+    #[test]
+    fn mandy_presence_is_independent_of_texture_recognition() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(
+            patches(dir.path())
+                .0
+                .contains("Mandy texture overlay: absent")
+        );
+        let path = dir.path().join(MANDY_OVERLAY);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, b"invalid archive").unwrap();
+        assert!(
+            patches(dir.path())
+                .0
+                .contains("Mandy texture overlay: present (inspection failed)")
+        );
+    }
+
+    #[test]
     fn pengvin_compatibility_distinguishes_tested_newer_and_unsupported_builds() {
         for version in [
             "0.3.2",
@@ -722,31 +808,19 @@ mod tests {
             "0.3.3+868b0c82",
         ] {
             assert_eq!(
-                pengvin_compatibility(version),
+                pengvin_compatibility(version, Channel::Stable),
                 format!("PengVIn {version} (compatible)")
             );
         }
         for version in ["0.3.4", "0.3.10", "0.4.0", "1.0.0", "0.3.4-hotfix"] {
             assert_eq!(
-                pengvin_compatibility(version),
+                pengvin_compatibility(version, Channel::Stable),
                 format!("PengVIn {version} (newer than tested; 0.3.2+ required)")
             );
         }
-        for version in [
-            "0.2.99",
-            "0.3.0",
-            "0.3.1",
-            "0.3.2-nightly",
-            "0.3.3-nightly",
-            "0.3.3-NIGHTLY",
-            "0.3.1-nightly",
-            "nightly",
-            "unknown",
-            "0.3",
-            "0.3.2.1",
-        ] {
+        for version in ["0.2.99", "0.3.0", "0.3.1", "unknown", "0.3", "0.3.2.1"] {
             assert_eq!(
-                pengvin_compatibility(version),
+                pengvin_compatibility(version, Channel::Stable),
                 format!(
                     "WARNING: unsupported PengVIn build (PengVIn 0.3.2+ stable required)\nPengVIn {version}"
                 )
@@ -768,8 +842,28 @@ mod tests {
             let mut details = LogDetails::default();
             let line = format!("PengVIn version={version} commit=868b0c82");
             details.observe(&line, &line.to_ascii_lowercase());
-            assert_eq!(details.version.as_deref(), Some(version));
+            let build = details.build.unwrap();
+            assert_eq!(build.version, version);
+            assert_eq!(build.commit.as_deref(), Some("868b0c82"));
         }
+    }
+
+    #[test]
+    fn explicit_channel_message_can_follow_the_banner() {
+        let mut details = LogDetails::default();
+        for line in [
+            "PengVIn version=0.3.3 commit=2a07e65b (dirty)",
+            "PengVIn channel=unstable",
+        ] {
+            details.observe(line, &line.to_ascii_lowercase());
+        }
+        let build = details.build.unwrap();
+        assert_eq!(build.commit.as_deref(), Some("2a07e65b"));
+        assert_eq!(build.channel(Path::new("")), Channel::Nightly);
+        assert!(pengvin_compatibility(&build.version, Channel::Nightly).contains("(nightly)"));
+        assert!(
+            pengvin_compatibility(&build.version, Channel::Unknown).contains("unknown channel")
+        );
     }
 
     #[test]

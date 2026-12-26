@@ -22,6 +22,14 @@ const BUTTON: Color = [35, 51, 68, 255];
 const PANEL: Color = [15, 23, 34, 255];
 const INSET: Color = [20, 32, 46, 255];
 
+const VERSION_AREA: Rect = Rect::new(242., 2., 120., 64.);
+pub(super) const HINT_X: f32 = WIDTH - 422.;
+
+pub(super) fn pengvin_area(version_width: f32) -> Rect {
+    let x = VERSION_AREA.x + version_width.min(VERSION_AREA.w) + 20.;
+    Rect::new(x, 2., HINT_X - 16. - x, 64.)
+}
+
 impl Row {
     fn value_label(&self, value: i64) -> Option<&str> {
         match self {
@@ -70,12 +78,10 @@ impl Panel<'_> {
             Left,
         );
         let version = concat!("v", env!("CARGO_PKG_VERSION"));
-        let version_area = Rect::new(242., 2., 120., 64.);
         let version_width = self.width(version, self.px(16.)) / self.layout.scale;
-        self.text(version_area, version, 16., MUTED, Left);
-        let x = version_area.x + version_width.min(version_area.w) + 20.;
+        self.text(VERSION_AREA, version, 16., MUTED, Left);
         self.text(
-            Rect::new(x, 2., WIDTH - 422. - 16. - x, 64.),
+            pengvin_area(version_width),
             &menu.pengvin_label,
             16.,
             MUTED,
@@ -83,7 +89,7 @@ impl Panel<'_> {
         );
         let hint = format!("{binding} / Esc");
         self.text(
-            Rect::new(WIDTH - 422., 0., 384., 64.),
+            Rect::new(HINT_X, 0., 384., 64.),
             &hint,
             18.,
             ACCENT,

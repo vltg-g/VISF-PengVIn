@@ -1,10 +1,10 @@
 //! Native VISF settings panel. Only the script thread applies edits to VISF.
 //! The overlay resolves queued input against the same geometry and cursor as hover.
 use std::fs::{self, File};
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 use pengvin_mod::actions::KeyChord;
@@ -23,6 +23,9 @@ use crate::{
 mod canvas;
 mod fonts;
 mod paint;
+#[path = "pengvin_build.rs"]
+mod pengvin_build;
+use pengvin_build::{Build, Channel, data_dir};
 mod raster;
 pub(crate) mod settings;
 
@@ -330,28 +333,18 @@ struct View<'a> {
     indices: &'a [usize],
 }
 
-fn pengvin_version_from_line(line: &str) -> Option<&str> {
-    // The startup banner names PengVIn before its whitespace-separated version field.
-    if !line
-        .split_whitespace()
-        .any(|field| field.eq_ignore_ascii_case("PengVIn"))
-    {
-        return None;
-    }
-    line.split_whitespace()
-        .find_map(|field| field.strip_prefix("version="))
-        .map(|value| value.trim_matches(['"', '\'', ',', ';']))
-        .filter(|value| !value.is_empty())
-}
-
-fn detect_pengvin_version() -> Option<String> {
+fn detect_pengvin_version() -> Option<Build> {
     let state = std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
         .or_else(|| {
             std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state"))
         })?;
-    let (_, path) = fs::read_dir(state.join("PengVIn/runs"))
+    let runs = state.join("PengVIn/runs");
+    if let Ok(file) = File::open(runs.join("last.log")) {
+        return read_build_banner(file);
+    }
+    let (_, path) = fs::read_dir(runs)
         .ok()?
         .filter_map(|entry| {
             let path = entry.ok()?.path();
@@ -367,22 +360,60 @@ fn detect_pengvin_version() -> Option<String> {
             Some((meta.modified().ok()?, path))
         })
         .max()?;
-    BufReader::new(File::open(path).ok()?)
-        .split(b'\n')
-        .map_while(Result::ok)
-        .find_map(|line| {
-            pengvin_version_from_line(&String::from_utf8_lossy(&line)).map(str::to_owned)
-        })
+    read_build_banner(File::open(path).ok()?)
 }
 
-fn pengvin_version_label(version: Option<&str>) -> String {
-    match version {
-        None => "PengVIn unknown".to_owned(),
-        Some(version) if version.to_ascii_lowercase().contains("nightly") => {
-            format!("PengVIn {version}")
-        }
-        Some(version) => format!("PengVIn {version} (stable)"),
-    }
+fn read_build_banner(file: File) -> Option<Build> {
+    // The build banner is at the start, even in very large run logs.
+    BufReader::new(file.take(16 * 1024))
+        .split(b'\n')
+        .map_while(Result::ok)
+        .find_map(|line| Build::from_line(&String::from_utf8_lossy(&line)))
+}
+
+fn pengvin_version_label(version: Option<&str>, channel: Channel) -> String {
+    let version = version.unwrap_or("unknown");
+    let suffix = match channel {
+        Channel::Stable => " (stable)",
+        Channel::Nightly => " (nightly)",
+        Channel::Unknown => "",
+    };
+    format!("PengVIn {version}{suffix}")
+}
+
+fn pengvin_build() -> Option<&'static Build> {
+    static BUILD: OnceLock<Option<Build>> = OnceLock::new();
+    BUILD.get_or_init(detect_pengvin_version).as_ref()
+}
+
+pub(super) fn log_session_start(host: Host) {
+    let utc = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let build = pengvin_build();
+    host.log(
+        LogLevel::Info,
+        &format!(
+            "{} utc_unix={utc} pid={} PengVIn version={} commit={}",
+            pengvin_build::SESSION_START,
+            std::process::id(),
+            build.map_or("unknown", |b| &b.version),
+            build.and_then(|b| b.commit.as_deref()).unwrap_or("unknown"),
+        ),
+    );
+}
+
+fn detect_pengvin_label() -> String {
+    let build = pengvin_build();
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    let data = data_dir(&home, std::env::var_os("XDG_DATA_HOME").map(PathBuf::from));
+    pengvin_version_label(
+        build.map(|build| build.version.as_str()),
+        build.map_or(Channel::Unknown, |build| build.channel(&data)),
+    )
 }
 
 pub struct Menu {
@@ -410,7 +441,7 @@ impl Menu {
             indices.sort_by_key(|&i| tab_order(rows[i].key()).1);
         }
         Self {
-            pengvin_label: pengvin_version_label(detect_pengvin_version().as_deref()),
+            pengvin_label: detect_pengvin_label(),
             rows,
             tabs,
             titles: tab_titles(language),
@@ -640,7 +671,7 @@ struct Rect {
 }
 
 impl Rect {
-    fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
+    const fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
         Self { x, y, w, h }
     }
 
@@ -940,24 +971,31 @@ mod tests {
 
     #[test]
     fn pengvin_version_labels() {
-        for (version, expected) in [
-            (Some("0.3.2"), "PengVIn 0.3.2 (stable)"),
-            (Some("0.3.3"), "PengVIn 0.3.3 (stable)"),
-            (Some("0.3.3-hotfix"), "PengVIn 0.3.3-hotfix (stable)"),
-            (Some("0.3.3-beta"), "PengVIn 0.3.3-beta (stable)"),
-            (Some("0.3.3+868b0c82"), "PengVIn 0.3.3+868b0c82 (stable)"),
-            (Some("0.3.3-nightly"), "PengVIn 0.3.3-nightly"),
-            (Some("0.3.3-NIGHTLY"), "PengVIn 0.3.3-NIGHTLY"),
-            (None, "PengVIn unknown"),
+        for (version, channel, expected) in [
+            (Some("0.3.2"), Channel::Stable, "PengVIn 0.3.2 (stable)"),
+            (Some("0.3.3"), Channel::Nightly, "PengVIn 0.3.3 (nightly)"),
+            (Some("0.3.3"), Channel::Unknown, "PengVIn 0.3.3"),
+            (None, Channel::Unknown, "PengVIn unknown"),
         ] {
-            assert_eq!(pengvin_version_label(version), expected);
-            if let Some(version) = version {
-                let banner = format!("PengVIn        version=\"{version}\" commit=868b0c82");
-                assert_eq!(pengvin_version_from_line(&banner), Some(version));
+            assert_eq!(pengvin_version_label(version, channel), expected);
+        }
+    }
+
+    #[test]
+    fn nightly_label_fits_header() {
+        let mut fonts = fonts::Fonts::load(Language::default(), |_, _| {});
+        if !fonts.is_empty() {
+            let label = pengvin_version_label(Some("0.3.3"), Channel::Nightly);
+            for (w, h) in [(800., 600.), (1280., 720.), (1920., 1080.), (3840., 2160.)] {
+                let scale = layout(w, h, 2).scale;
+                let px = (16. * scale).round() as u16;
+                let version = fonts.width(concat!("v", env!("CARGO_PKG_VERSION")), px) / scale;
+                let area = paint::pengvin_area(version);
+                assert!(area.x >= 242. + version);
+                assert!(fonts.width(&label, px) <= area.w * scale);
+                assert!(area.x + area.w <= paint::HINT_X - 15.);
             }
         }
-        assert_eq!(pengvin_version_from_line("PengVIn version="), None);
-        assert_eq!(pengvin_version_from_line("Other version=0.3.3"), None);
     }
 
     #[test]

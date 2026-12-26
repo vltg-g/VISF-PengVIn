@@ -678,6 +678,7 @@ impl NativeMod for VisfPengvinMod {
     const HAS_MOUSE_LISTENER: bool = true;
 
     fn init(host: Host) -> Result<Self, String> {
+        menu::log_session_start(host);
         // The SDK skips shutdown if init fails or panics.
         struct InitGuard;
         impl Drop for InitGuard {
