@@ -2450,21 +2450,23 @@ unsafe fn anchor_ped_matrix(ped: usize, skel: usize, world_pos: Vec3, world_yaw:
     }
     let (s, c) = world_yaw.sin_cos();
     // RAGE Z-up: forward = (-sin(yaw), cos(yaw), 0), right = (cos(yaw), sin(yaw), 0), up = (0, 0, 1)
-    let right = [c, s, 0.0f32, 0.0];
-    let fwd = [-s, c, 0.0f32, 0.0];
-    let up = [0.0f32, 0.0, 1.0, 0.0];
+    // Write only XYZ to preserve each matrix's W fields (including body scale).
+    // Position still needs all four words because packed[3] holds the X/Y sectors.
+    let right = [c, s, 0.0f32];
+    let fwd = [-s, c, 0.0f32];
+    let up = [0.0f32, 0.0, 1.0];
     let packed = pack_world_pos(world_pos);
     unsafe {
-        std::ptr::write_unaligned((ped + ENT_RIGHT_OFF) as *mut [f32; 4], right);
-        std::ptr::write_unaligned((ped + ENT_FWD_OFF) as *mut [f32; 4], fwd);
-        std::ptr::write_unaligned((ped + ENT_UP_OFF) as *mut [f32; 4], up);
+        std::ptr::write_unaligned((ped + ENT_RIGHT_OFF) as *mut [f32; 3], right);
+        std::ptr::write_unaligned((ped + ENT_FWD_OFF) as *mut [f32; 3], fwd);
+        std::ptr::write_unaligned((ped + ENT_UP_OFF) as *mut [f32; 3], up);
         std::ptr::write_unaligned((ped + ENT_POS_OFF) as *mut [u32; 4], packed);
 
         if let Some(parent_mtx) = rd::<usize>(skel + 0x08) {
             if is_valid_ptr(parent_mtx) && parent_mtx != ped + ENT_RIGHT_OFF {
-                std::ptr::write_unaligned(parent_mtx as *mut [f32; 4], right);
-                std::ptr::write_unaligned((parent_mtx + 0x10) as *mut [f32; 4], fwd);
-                std::ptr::write_unaligned((parent_mtx + 0x20) as *mut [f32; 4], up);
+                std::ptr::write_unaligned(parent_mtx as *mut [f32; 3], right);
+                std::ptr::write_unaligned((parent_mtx + 0x10) as *mut [f32; 3], fwd);
+                std::ptr::write_unaligned((parent_mtx + 0x20) as *mut [f32; 3], up);
                 std::ptr::write_unaligned((parent_mtx + 0x30) as *mut [u32; 4], packed);
             }
         }
